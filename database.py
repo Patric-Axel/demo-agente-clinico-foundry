@@ -1,5 +1,6 @@
 import os
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 
 # En Azure puedes definir DB_PATH=/home/data/consultorio.db.
@@ -21,16 +22,62 @@ DOCTORES_INICIALES = [
 ]
 
 
+@contextmanager
 def obtener_conexion():
-    """Abre una conexión SQLite y devuelve filas accesibles por nombre."""
+    """Abre SQLite, hace commit/rollback y cierra la conexión al salir."""
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conexion = sqlite3.connect(DB_PATH)
     conexion.row_factory = sqlite3.Row
-    return conexion
+    conexion.execute("PRAGMA foreign_keys = ON")
+    try:
+        yield conexion
+        conexion.commit()
+    except Exception:
+        conexion.rollback()
+        raise
+    finally:
+        conexion.close()
+
+
+def _columnas(conexion, tabla):
+    return {fila["name"] for fila in conexion.execute(f"PRAGMA table_info({tabla})")}
+
+
+def _asegurar_columna(conexion, tabla, nombre, definicion):
+    if nombre not in _columnas(conexion, tabla):
+        conexion.execute(f"ALTER TABLE {tabla} ADD COLUMN {definicion}")
+
+
+def _migrar_esquema(conexion):
+    """Añade columnas nuevas a bases creadas por versiones anteriores."""
+    _asegurar_columna(conexion, "pacientes", "password_hash", "password_hash TEXT")
+    _asegurar_columna(conexion, "pacientes", "password_salt", "password_salt TEXT")
+    _asegurar_columna(conexion, "pacientes", "creado_en", "creado_en TEXT")
+
+    _asegurar_columna(conexion, "citas", "estado", "estado TEXT NOT NULL DEFAULT 'confirmado'")
+    _asegurar_columna(conexion, "citas", "reserva_expira_en", "reserva_expira_en TEXT")
+    _asegurar_columna(conexion, "citas", "creado_en", "creado_en TEXT")
+
+    try:
+        conexion.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_citas_horario_activo
+            ON citas (fecha, hora)
+            WHERE estado IN ('reservado', 'confirmado')
+        """)
+    except sqlite3.IntegrityError:
+        print(
+            "Advertencia: no se pudo crear el índice único de horarios. "
+            "Hay citas duplicadas en la base de datos."
+        )
+
+    conexion.execute("""
+        CREATE INDEX IF NOT EXISTS idx_citas_paciente
+        ON citas (paciente_id)
+    """)
 
 
 def inicializar_base_datos():
-    """Crea la tabla e inserta los datos de prueba sin duplicarlos."""
+    """Crea las tablas, migra columnas nuevas e inserta los datos de prueba."""
     with obtener_conexion() as conexion:
         conexion.execute("""
             CREATE TABLE IF NOT EXISTS doctores (
@@ -48,7 +95,10 @@ def inicializar_base_datos():
                 dni TEXT UNIQUE NOT NULL,
                 nombre TEXT NOT NULL,
                 telefono TEXT NOT NULL,
-                email TEXT UNIQUE
+                email TEXT UNIQUE,
+                password_hash TEXT,
+                password_salt TEXT,
+                creado_en TEXT
             )
         """)
 
@@ -59,12 +109,15 @@ def inicializar_base_datos():
                 doctor_id INTEGER NOT NULL,
                 fecha TEXT NOT NULL,
                 hora TEXT NOT NULL,
+                estado TEXT NOT NULL DEFAULT 'confirmado',
+                reserva_expira_en TEXT,
+                creado_en TEXT,
                 FOREIGN KEY (paciente_id) REFERENCES pacientes(id),
                 FOREIGN KEY (doctor_id) REFERENCES doctores(id)
             )
         """)
 
-        
+        _migrar_esquema(conexion)
 
         conexion.executemany("""
             INSERT OR IGNORE INTO doctores

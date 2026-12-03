@@ -21,7 +21,8 @@ with obtener_conexion() as conexion:
                 f"DNI: {paciente['dni']} | "
                 f"Nombre: {paciente['nombre']} | "
                 f"Teléfono: {paciente['telefono']} | "
-                f"Email: {paciente['email']}"
+                f"Email: {paciente['email']} | "
+                f"Cuenta: {'activa' if paciente['password_hash'] else 'sin contraseña'}"
             )
 
     print("\n" + "=" * 50)
@@ -36,19 +37,25 @@ with obtener_conexion() as conexion:
             d.nombre AS doctor,
             d.especialidad,
             c.fecha,
-            c.hora
+            c.hora,
+            c.estado,
+            c.reserva_expira_en
         FROM citas c
         INNER JOIN pacientes p
             ON c.paciente_id = p.id
         INNER JOIN doctores d
             ON c.doctor_id = d.id
-        ORDER BY c.id
+        ORDER BY c.fecha, c.hora, c.id
     """).fetchall()
 
     if not citas:
         print("No hay citas registradas.")
     else:
         for cita in citas:
+            extra = ""
+            if cita["estado"] == "reservado":
+                extra = f" | Expira: {cita['reserva_expira_en']}"
+
             print(
                 f"ID Cita: {cita['id']} | "
                 f"Paciente: {cita['paciente']} | "
@@ -56,6 +63,6 @@ with obtener_conexion() as conexion:
                 f"Doctor: {cita['doctor']} | "
                 f"Especialidad: {cita['especialidad']} | "
                 f"Fecha: {cita['fecha']} | "
-                f"Hora: {cita['hora']}"
+                f"Hora: {cita['hora']} | "
+                f"Estado: {cita['estado']}{extra}"
             )
-            

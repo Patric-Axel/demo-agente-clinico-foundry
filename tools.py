@@ -1,7 +1,11 @@
 from clinica_service import (
+    cancelar_cita,
+    confirmar_cita,
+    consultar_disponibilidad,
+    listar_citas_paciente,
     listar_doctores,
-    registrar_paciente,
-    registrar_cita
+    obtener_datos_paciente,
+    reservar_cita,
 )
 
 TOOLS = [
@@ -9,76 +13,144 @@ TOOLS = [
         "type": "function",
         "name": "listar_doctores",
         "description": (
-            "Consulta todos los doctores registrados "
-            "en el consultorio y sus horarios."
+            "Consulta todos los doctores registrados en el consultorio, "
+            "sus especialidades y horarios de atención."
         ),
         "parameters": {
             "type": "object",
             "properties": {},
-            "required": []
-        }
+            "required": [],
+        },
     },
-
     {
         "type": "function",
-        "name": "registrar_paciente",
-        "description": "Registra un nuevo paciente.",
+        "name": "consultar_disponibilidad",
+        "description": (
+            "Devuelve los horarios libres de un doctor para una fecha. "
+            "Los horarios son horas exactas entre 08:00 y 17:00 y cada "
+            "sesión dura 45 minutos."
+        ),
         "parameters": {
             "type": "object",
             "properties": {
-                "dni": {
-                    "type": "string"
-                },
-                "nombre": {
-                    "type": "string"
-                },
-                "telefono": {
-                    "type": "string"
-                },
-                "email": {
-                    "type": "string"
-                }
-            },
-            "required": [
-                "nombre",
-                "telefono",
-                "email"
-            ]
-        }
-    },
-
-    {
-        "type": "function",
-        "name": "registrar_cita",
-        "description": "Registra una cita médica.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "paciente_id": {
-                    "type": "integer"
-                },
                 "doctor_id": {
-                    "type": "integer"
+                    "type": "integer",
+                    "description": "ID del doctor.",
                 },
                 "fecha": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Fecha en formato YYYY-MM-DD.",
+                },
+            },
+            "required": ["doctor_id", "fecha"],
+        },
+    },
+    {
+        "type": "function",
+        "name": "reservar_cita",
+        "description": (
+            "Crea una reserva temporal de 5 minutos para el paciente "
+            "autenticado. No confirma la cita: después hay que pedir "
+            "confirmación y llamar a confirmar_cita."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "doctor_id": {
+                    "type": "integer",
+                    "description": "ID del doctor.",
+                },
+                "fecha": {
+                    "type": "string",
+                    "description": "Fecha en formato YYYY-MM-DD.",
                 },
                 "hora": {
-                    "type": "string"
-                }
+                    "type": "string",
+                    "description": "Hora exacta en formato HH:MM tomada de consultar_disponibilidad.",
+                },
             },
-            "required": [
-                "paciente_id",
-                "doctor_id",
-                "fecha",
-                "hora"
-            ]
-        }
-    }
+            "required": ["doctor_id", "fecha", "hora"],
+        },
+    },
+    {
+        "type": "function",
+        "name": "confirmar_cita",
+        "description": (
+            "Confirma una reserva temporal del paciente autenticado. "
+            "Solo funciona si la reserva sigue vigente."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "cita_id": {
+                    "type": "integer",
+                    "description": "ID de la cita devuelto por reservar_cita.",
+                },
+            },
+            "required": ["cita_id"],
+        },
+    },
+    {
+        "type": "function",
+        "name": "cancelar_cita",
+        "description": (
+            "Cancela una cita del paciente autenticado. Solo se pueden "
+            "cancelar citas en estado confirmado."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "cita_id": {
+                    "type": "integer",
+                    "description": "ID de la cita que se desea cancelar.",
+                },
+            },
+            "required": ["cita_id"],
+        },
+    },
+    {
+        "type": "function",
+        "name": "mis_citas",
+        "description": "Lista las citas del paciente autenticado con su estado.",
+        "parameters": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+        },
+    },
+    {
+        "type": "function",
+        "name": "mis_datos",
+        "description": "Devuelve los datos de contacto del paciente autenticado.",
+        "parameters": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+        },
+    },
 ]
 
-AVAILABLE_FUNCTIONS = {
-    "listar_doctores": listar_doctores,
-    "registrar_paciente": registrar_paciente,
-    "registrar_cita": registrar_cita
-}
+
+def crear_funciones(paciente_id):
+    """Vincula cada herramienta al paciente de la sesión actual.
+
+    El modelo nunca recibe ni puede enviar el paciente_id: así no puede
+    consultar ni modificar datos de otras personas.
+    """
+    return {
+        "listar_doctores": listar_doctores,
+        "consultar_disponibilidad": consultar_disponibilidad,
+        "reservar_cita": (
+            lambda doctor_id, fecha, hora: reservar_cita(
+                paciente_id, doctor_id, fecha, hora
+            )
+        ),
+        "confirmar_cita": (
+            lambda cita_id: confirmar_cita(paciente_id, cita_id)
+        ),
+        "cancelar_cita": (
+            lambda cita_id: cancelar_cita(paciente_id, cita_id)
+        ),
+        "mis_citas": lambda: listar_citas_paciente(paciente_id),
+        "mis_datos": lambda: obtener_datos_paciente(paciente_id),
+    }
