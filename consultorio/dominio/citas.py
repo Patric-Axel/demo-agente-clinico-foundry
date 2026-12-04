@@ -2,12 +2,13 @@ import re
 import sqlite3
 from datetime import date, datetime, time, timedelta
 
-from database import obtener_conexion
+from consultorio.datos.conexion import obtener_conexion
 
 HORA_APERTURA = time(8, 0)
 HORA_CIERRE = time(18, 0)
 DURACION_SESION_MINUTOS = 45
 RESERVA_TTL_MINUTOS = 5
+CANCELACION_MINIMA_HORAS = 24
 
 # Las citas solo empiezan en horas exactas dentro del horario de atención.
 HORAS_VALIDAS = tuple(f"{hora:02d}:00" for hora in range(8, 18))
@@ -310,7 +311,11 @@ def confirmar_cita(paciente_id, cita_id):
 
 
 def cancelar_cita(paciente_id, cita_id):
-    """Cancela una cita confirmada del propio paciente."""
+    """Cancela una cita confirmada del propio paciente.
+
+    El paciente debe avisar con al menos 24 horas de anticipación. Si falta
+    menos, la cancelación se deriva a recepción.
+    """
     liberar_reservas_expiradas()
 
     cita_id, error = _entero(cita_id, "cita_id")
@@ -319,7 +324,7 @@ def cancelar_cita(paciente_id, cita_id):
 
     with obtener_conexion() as conexion:
         fila = conexion.execute("""
-            SELECT id, estado
+            SELECT id, estado, fecha, hora
             FROM citas
             WHERE id = ? AND paciente_id = ?
         """, (cita_id, paciente_id)).fetchone()
@@ -333,6 +338,23 @@ def cancelar_cita(paciente_id, cita_id):
             return {
                 "success": False,
                 "mensaje": "Solo se pueden cancelar citas confirmadas.",
+            }
+
+        fecha_cita = datetime.strptime(fila["fecha"], FORMATO_FECHA).date()
+        hora_cita = datetime.strptime(fila["hora"], FORMATO_HORA).time()
+        inicio_cita = datetime.combine(fecha_cita, hora_cita)
+
+        if inicio_cita - datetime.now() < timedelta(
+            hours=CANCELACION_MINIMA_HORAS
+        ):
+            return {
+                "success": False,
+                "mensaje": (
+                    "No se puede cancelar una cita con menos de "
+                    f"{CANCELACION_MINIMA_HORAS} horas de anticipación. "
+                    "Contacta a recepción para que te ayuden a cancelarla "
+                    "o reprogramarla."
+                ),
             }
 
         conexion.execute("""

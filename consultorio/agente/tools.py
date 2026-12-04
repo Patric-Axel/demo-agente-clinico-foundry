@@ -1,4 +1,4 @@
-from clinica_service import (
+from consultorio.dominio.citas import (
     cancelar_cita,
     confirmar_cita,
     consultar_disponibilidad,
@@ -95,7 +95,9 @@ TOOLS = [
         "name": "cancelar_cita",
         "description": (
             "Cancela una cita del paciente autenticado. Solo se pueden "
-            "cancelar citas en estado confirmado."
+            "cancelar citas en estado confirmado y con al menos 24 horas "
+            "de anticipación. Si faltan menos de 24 horas, deriva al "
+            "paciente a recepción."
         ),
         "parameters": {
             "type": "object",

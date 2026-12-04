@@ -1,18 +1,24 @@
-# Agente clínico con login y citas
+# Agente clínico con login, citas y recepción
 
 Demo de agente conversacional para un consultorio psicológico sobre Azure AI
-Foundry (Responses API + Function Calling). Incluye registro e inicio de sesión
-de pacientes, reserva temporal de citas, confirmación, cancelación y consulta
-de datos propios.
+Foundry (Responses API + Function Calling). Incluye:
+
+- Registro e inicio de sesión de pacientes.
+- Reserva temporal de citas, confirmación y cancelación.
+- Consulta de datos y citas propias del paciente.
+- Rol de **recepcionista** precargado, con un menú administrativo de consola:
+  listar pacientes, doctores y citas, cancelar citas, registrar y actualizar
+  doctores.
 
 ## Requisitos
+
 - Python 3.10 o superior.
 - SDK de OpenAI: `pip install openai`.
-- Una cuenta de Azure AI Foundry con un modelo desplegado.
+- Una cuenta de Azure AI Foundry con un modelo desplegado (solo para el chat).
 
 ## Configuración
 
-Variables de entorno necesarias:
+Variables de entorno necesarias para el chat:
 
 ```text
 FOUNDRY_ACCOUNT=nombre-de-tu-cuenta-foundry
@@ -47,16 +53,19 @@ DB_PATH=/home/data/consultorio.db
 python app.py
 ```
 
-La primera ejecución crea o migra `consultorio.db` y siembra 10 doctores.
+La primera ejecución crea o migra `consultorio.db`, siembra 10 doctores y crea
+la cuenta de recepción si no existe.
 
 Comandos auxiliares:
 
 ```bash
-python database.py       # crea/migra la base e imprime la ruta
-python ver_registros.py  # volcado local de pacientes y citas
+python -m consultorio.datos.esquema              # crea/migra la base
+python -m consultorio.herramientas.ver_registros # volcado local de datos
 ```
 
 ## Uso
+
+### Pacientes
 
 1. Elige `2) Registrarse` y crea la cuenta con DNI, nombre, teléfono, email y
    contraseña (mínimo 8 caracteres).
@@ -65,8 +74,62 @@ python ver_registros.py  # volcado local de pacientes y citas
    cancela o revisa tus citas.
 4. `reiniciar` limpia la conversación (no la sesión); `salir` cierra sesión.
 
-Cada usuario solo puede ver y modificar sus propios datos. Las herramientas del
+Cada paciente solo puede ver y modificar sus propios datos. Las herramientas del
 modelo reciben el paciente desde la sesión, nunca desde el texto del chat.
+
+### Recepcionista
+
+La cuenta se crea automáticamente la primera vez que se inicializa la base:
+
+| Campo      | Valor               |
+|------------|---------------------|
+| DNI        | `70000001`          |
+| Contraseña | `recepcion123`      |
+| Nombre     | `Recepción Central` |
+
+Al iniciar sesión, el sistema detecta el rol y abre el menú administrativo (no
+usa el chat):
+
+1. Listar pacientes.
+2. Listar doctores con especialidad y horario.
+3. Listar citas con filtros opcionales por fecha, estado, doctor o DNI.
+4. Cancelar una cita confirmada de cualquier paciente, buscándola con los
+   mismos filtros del listado (fecha, estado, doctor y DNI).
+5. Registrar un doctor con nombre, especialidad y horario.
+6. Actualizar parcialmente un doctor (vacío conserva el valor actual).
+7. Cerrar sesión.
+
+La recepcionista no puede registrarse desde el menú de pacientes; su cuenta es
+precargada. El registro de pacientes rechaza el DNI y el email de recepción.
+
+## Estructura del proyecto
+
+```text
+app.py                              # punto de entrada: login y enrutado por rol
+consultorio/
+  datos/
+    conexion.py                     # conexión SQLite y DB_PATH
+    esquema.py                      # creación, migración y seed
+  seguridad/
+    passwords.py                    # PBKDF2-SHA256
+  autenticacion/
+    servicio.py                     # login unificado y registro de pacientes
+  dominio/
+    citas.py                        # reglas de citas del paciente
+    recepcion.py                    # servicios administrativos
+  agente/
+    cliente.py                      # cliente Foundry y bucle de herramientas
+    prompts.py                      # instrucciones de Alicia
+    tools.py                        # tools cerradas sobre paciente_id
+  interfaz/
+    login.py                        # menú de sesión
+    chat.py                         # chat del paciente
+    admin.py                        # menú de la recepcionista
+    consola.py                      # utilidades de consola
+  herramientas/
+    ver_registros.py                # volcado de depuración
+tests/                              # suite con SQLite temporal
+```
 
 ## Reglas de citas
 
@@ -79,6 +142,20 @@ modelo reciben el paciente desde la sesión, nunca desde el texto del chat.
 - Si el paciente confirma dentro del plazo, pasa a `confirmado`.
 - Si no confirma, expira (`expirado`) y el horario queda libre.
 - Solo se pueden cancelar citas `confirmado`; al cancelar, el horario se libera.
+- El paciente debe cancelar con al menos **24 horas de anticipación**. Si falta
+  menos, el agente no cancela y lo deriva a recepción para que un asesor lo
+  ayude a cancelar o reprogramar.
+- La recepción sí puede cancelar una cita confirmada sin la restricción de 24
+  horas.
+
+### Horarios de doctores
+
+- El horario debe usar horas exactas de `HH:MM` entre 08:00 y 18:00.
+- La hora de fin debe ser posterior al inicio y permitir sesiones de al menos
+  45 minutos.
+- No se puede reducir o mover el horario de un doctor si deja citas activas
+  futuras (`reservado` o `confirmado`) fuera del nuevo rango. Las citas
+  canceladas, expiradas o pasadas no bloquean el cambio.
 
 ### Estados de una cita
 
@@ -97,7 +174,8 @@ Las reservas expiradas se liberan de forma perezosa al consultar o reservar.
 python -m unittest discover -s tests -v
 ```
 
-Las pruebas usan una base SQLite temporal (`DB_PATH`) y no llaman a Foundry.
+Las pruebas usan una base SQLite temporal y no llaman a Foundry. Cubren reglas
+de citas, autenticación, servicios de recepción y el menú administrativo.
 
 ## Notas
 
@@ -107,4 +185,5 @@ Las pruebas usan una base SQLite temporal (`DB_PATH`) y no llaman a Foundry.
   se puede crear y se muestra una advertencia.
 - Un paciente creado antes del login (sin contraseña) puede activar su cuenta
   registrándose con su DNI. Es una decisión de demo.
-- `ver_registros.py` muestra todos los datos: úsalo solo en local.
+- `ver_registros.py` muestra todos los datos, incluidas recepcionistas: úsalo
+  solo en local.

@@ -3,16 +3,20 @@ import unittest
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-import database
-from auth_service import autenticar, registrar_usuario
-from clinica_service import (
+from consultorio.agente.prompts import SYSTEM_PROMPT
+from consultorio.agente.tools import crear_funciones
+from consultorio.autenticacion.servicio import autenticar, registrar_usuario
+from consultorio.datos import conexion
+from consultorio.datos.conexion import obtener_conexion
+from consultorio.datos.esquema import inicializar_base_datos
+from consultorio.dominio.citas import (
     cancelar_cita,
     confirmar_cita,
     consultar_disponibilidad,
     listar_citas_paciente,
     reservar_cita,
 )
-from tools import crear_funciones
+from consultorio.dominio.recepcion import cancelar_cita_recepcionista
 
 PASSWORD = "secreto123"
 
@@ -20,8 +24,8 @@ PASSWORD = "secreto123"
 class BasePrueba(unittest.TestCase):
     def setUp(self):
         self._directorio = tempfile.TemporaryDirectory()
-        database.DB_PATH = Path(self._directorio.name) / "prueba.db"
-        database.inicializar_base_datos()
+        conexion.DB_PATH = Path(self._directorio.name) / "prueba.db"
+        inicializar_base_datos()
 
         self.paciente_id = self._crear_paciente(
             "11111111", "Paciente Uno", "111111111", "uno@example.com"
@@ -31,6 +35,7 @@ class BasePrueba(unittest.TestCase):
         )
 
         self.manana = (date.today() + timedelta(days=1)).isoformat()
+        self.fecha_cancelable = (date.today() + timedelta(days=2)).isoformat()
 
     def tearDown(self):
         self._directorio.cleanup()
@@ -40,16 +45,35 @@ class BasePrueba(unittest.TestCase):
         self.assertTrue(resultado["success"], resultado)
         return resultado["usuario"]["id"]
 
-    def _reservar(self, paciente_id=None, doctor_id=1, hora="10:00"):
+    def _reservar(
+        self, paciente_id=None, doctor_id=1, hora="10:00", fecha=None
+    ):
         return reservar_cita(
             paciente_id or self.paciente_id,
             doctor_id,
-            self.manana,
+            fecha or self.manana,
             hora,
         )
 
     def _confirmar(self, cita_id, paciente_id=None):
         return confirmar_cita(paciente_id or self.paciente_id, cita_id)
+
+    def _crear_cita_confirmada_en(self, delta):
+        """Inserta una cita confirmada a exactamente ``delta`` de ahora."""
+        momento = (datetime.now() + delta).replace(second=0, microsecond=0)
+        with obtener_conexion() as conexion:
+            cursor = conexion.execute("""
+                INSERT INTO citas
+                    (paciente_id, doctor_id, fecha, hora, estado, creado_en)
+                VALUES (?, ?, ?, ?, 'confirmado', ?)
+            """, (
+                self.paciente_id,
+                1,
+                momento.date().isoformat(),
+                momento.strftime("%H:%M"),
+                datetime.now().isoformat(timespec="seconds"),
+            ))
+        return cursor.lastrowid
 
 
 class HorariosTest(BasePrueba):
@@ -99,7 +123,9 @@ class ChoqueHorarioTest(BasePrueba):
         self.assertNotIn("10:00", disponibilidad["slots_disponibles"])
 
     def test_cancelar_libera_el_horario(self):
-        reserva = self._reservar(doctor_id=1, hora="10:00")
+        reserva = self._reservar(
+            doctor_id=1, hora="10:00", fecha=self.fecha_cancelable
+        )
         self.assertTrue(self._confirmar(reserva["cita_id"])["success"])
         self.assertTrue(
             cancelar_cita(self.paciente_id, reserva["cita_id"])["success"]
@@ -109,6 +135,7 @@ class ChoqueHorarioTest(BasePrueba):
             paciente_id=self.otro_paciente_id,
             doctor_id=2,
             hora="10:00",
+            fecha=self.fecha_cancelable,
         )
         self.assertTrue(segunda["success"], segunda)
 
@@ -127,7 +154,7 @@ class ChoqueHorarioTest(BasePrueba):
         pasado = (datetime.now() - timedelta(minutes=1)).isoformat(
             timespec="seconds"
         )
-        with database.obtener_conexion() as conexion:
+        with obtener_conexion() as conexion:
             conexion.execute(
                 "UPDATE citas SET reserva_expira_en = ? WHERE id = ?",
                 (pasado, cita_id),
@@ -147,7 +174,7 @@ class ReservaConfirmacionTest(BasePrueba):
         pasado = (datetime.now() - timedelta(minutes=1)).isoformat(
             timespec="seconds"
         )
-        with database.obtener_conexion() as conexion:
+        with obtener_conexion() as conexion:
             conexion.execute(
                 "UPDATE citas SET reserva_expira_en = ? WHERE id = ?",
                 (pasado, reserva["cita_id"]),
@@ -189,7 +216,7 @@ class CancelacionTest(BasePrueba):
         self.assertFalse(resultado["success"])
 
     def test_se_cancela_solo_una_cita_confirmada(self):
-        reserva = self._reservar()
+        reserva = self._reservar(fecha=self.fecha_cancelable)
         self.assertTrue(self._confirmar(reserva["cita_id"])["success"])
 
         self.assertTrue(
@@ -207,6 +234,37 @@ class CancelacionTest(BasePrueba):
             self.otro_paciente_id, reserva["cita_id"]
         )
         self.assertFalse(resultado["success"])
+
+    def test_no_se_cancela_confirmada_con_menos_de_24_horas(self):
+        cita_id = self._crear_cita_confirmada_en(timedelta(hours=23))
+
+        resultado = cancelar_cita(self.paciente_id, cita_id)
+
+        self.assertFalse(resultado["success"])
+        self.assertIn("24 horas", resultado["mensaje"])
+        self.assertIn("recepción", resultado["mensaje"].lower())
+
+        with obtener_conexion() as conexion:
+            estado = conexion.execute(
+                "SELECT estado FROM citas WHERE id = ?", (cita_id,)
+            ).fetchone()["estado"]
+
+        self.assertEqual(estado, "confirmado")
+
+    def test_se_cancela_confirmada_con_mas_de_24_horas(self):
+        cita_id = self._crear_cita_confirmada_en(timedelta(hours=25))
+
+        resultado = cancelar_cita(self.paciente_id, cita_id)
+
+        self.assertTrue(resultado["success"], resultado)
+        self.assertEqual(resultado["estado"], "cancelado")
+
+    def test_recepcion_si_puede_cancelar_con_menos_de_24_horas(self):
+        cita_id = self._crear_cita_confirmada_en(timedelta(hours=23))
+
+        resultado = cancelar_cita_recepcionista(cita_id)
+
+        self.assertTrue(resultado["success"], resultado)
 
 
 class AutenticacionTest(BasePrueba):
@@ -235,7 +293,7 @@ class AutenticacionTest(BasePrueba):
         self.assertFalse(resultado["success"])
 
     def test_password_no_se_guarda_en_claro(self):
-        with database.obtener_conexion() as conexion:
+        with obtener_conexion() as conexion:
             fila = conexion.execute(
                 "SELECT password_hash, password_salt FROM pacientes WHERE dni = ?",
                 ("11111111",),
@@ -250,6 +308,14 @@ class AutenticacionTest(BasePrueba):
             "44444444", "Otro Nombre", "999999999", "corto@example.com", "corta"
         )
         self.assertFalse(resultado["success"])
+
+
+class PromptAgenteTest(unittest.TestCase):
+    def test_indica_derivar_a_recepcion_si_faltan_menos_de_24_horas(self):
+        texto = SYSTEM_PROMPT.lower()
+
+        self.assertIn("24 horas", texto)
+        self.assertIn("recepción", texto)
 
 
 if __name__ == "__main__":

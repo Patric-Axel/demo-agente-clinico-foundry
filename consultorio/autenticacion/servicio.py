@@ -1,12 +1,13 @@
-import hashlib
-import hmac
-import os
 import re
 from datetime import datetime
 
-from database import obtener_conexion
+from consultorio.datos.conexion import obtener_conexion
+from consultorio.seguridad.passwords import (
+    generar_salt,
+    hash_password,
+    verificar_password,
+)
 
-ITERACIONES_PBKDF2 = 200_000
 LONGITUD_MINIMA_PASSWORD = 8
 
 RE_DNI = re.compile(r"^\d{8}$")
@@ -14,26 +15,14 @@ RE_TELEFONO = re.compile(r"^[0-9+\-\s]{6,15}$")
 RE_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
-def _generar_salt():
-    return os.urandom(16).hex()
-
-
-def _hash_password(password, salt_hex):
-    return hashlib.pbkdf2_hmac(
-        "sha256",
-        password.encode("utf-8"),
-        bytes.fromhex(salt_hex),
-        ITERACIONES_PBKDF2,
-    ).hex()
-
-
-def _datos_usuario(fila):
+def _datos_usuario(fila, rol="paciente"):
     return {
         "id": fila["id"],
         "dni": fila["dni"],
         "nombre": fila["nombre"],
         "telefono": fila["telefono"],
         "email": fila["email"],
+        "rol": rol,
     }
 
 
@@ -64,6 +53,16 @@ def registrar_usuario(dni, nombre, telefono, email, password):
         return {"success": False, "mensaje": error}
 
     with obtener_conexion() as conexion:
+        recepcionista = conexion.execute(
+            "SELECT id FROM recepcionistas WHERE dni = ?",
+            (dni,),
+        ).fetchone()
+        if recepcionista:
+            return {
+                "success": False,
+                "mensaje": "Ese DNI pertenece a una cuenta de recepcionista.",
+            }
+
         existente = conexion.execute(
             "SELECT id, password_hash FROM pacientes WHERE dni = ?",
             (dni,),
@@ -79,8 +78,15 @@ def registrar_usuario(dni, nombre, telefono, email, password):
         if email_ocupado:
             return {"success": False, "mensaje": "Ese email ya está registrado."}
 
-        salt = _generar_salt()
-        password_hash = _hash_password(password, salt)
+        email_recepcionista = conexion.execute(
+            "SELECT id FROM recepcionistas WHERE email = ?",
+            (email,),
+        ).fetchone()
+        if email_recepcionista:
+            return {"success": False, "mensaje": "Ese email ya está registrado."}
+
+        salt = generar_salt()
+        password_hash = hash_password(password, salt)
         ahora = datetime.now().isoformat(timespec="seconds")
 
         if existente:
@@ -124,26 +130,51 @@ def registrar_usuario(dni, nombre, telefono, email, password):
             "nombre": nombre,
             "telefono": telefono,
             "email": email,
+            "rol": "paciente",
         },
     }
 
 
+def _fila_autenticada(conexion, tabla, dni, password):
+    """Devuelve la fila si la contraseña coincide para la tabla indicada."""
+    fila = conexion.execute(
+        f"SELECT * FROM {tabla} WHERE dni = ?",
+        (dni,),
+    ).fetchone()
+
+    if not fila:
+        return None
+    if not verificar_password(
+        password, fila["password_salt"], fila["password_hash"]
+    ):
+        return None
+    return fila
+
+
 def autenticar(dni, password):
-    """Valida DNI + contraseña. Devuelve el usuario autenticado."""
+    """Valida DNI + contraseña en pacientes y recepcionistas.
+
+    El login es unificado: el rol se detecta según la tabla donde coincida
+    la credencial. Devuelve siempre el rol del usuario autenticado.
+    """
     dni = (dni or "").strip()
     password = password or ""
 
     with obtener_conexion() as conexion:
-        fila = conexion.execute(
-            "SELECT * FROM pacientes WHERE dni = ?",
-            (dni,),
-        ).fetchone()
+        paciente = _fila_autenticada(conexion, "pacientes", dni, password)
+        if paciente:
+            return {
+                "success": True,
+                "usuario": _datos_usuario(paciente, "paciente"),
+            }
 
-    if not fila or not fila["password_hash"] or not fila["password_salt"]:
-        return {"success": False, "mensaje": "DNI o contraseña incorrectos."}
+        recepcionista = _fila_autenticada(
+            conexion, "recepcionistas", dni, password
+        )
+        if recepcionista:
+            return {
+                "success": True,
+                "usuario": _datos_usuario(recepcionista, "recepcionista"),
+            }
 
-    calculado = _hash_password(password, fila["password_salt"])
-    if not hmac.compare_digest(calculado, fila["password_hash"]):
-        return {"success": False, "mensaje": "DNI o contraseña incorrectos."}
-
-    return {"success": True, "usuario": _datos_usuario(fila)}
+    return {"success": False, "mensaje": "DNI o contraseña incorrectos."}

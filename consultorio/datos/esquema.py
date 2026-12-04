@@ -1,11 +1,18 @@
-import os
 import sqlite3
-from contextlib import contextmanager
-from pathlib import Path
+from datetime import datetime
 
-# En Azure puedes definir DB_PATH=/home/data/consultorio.db.
-# En local, por defecto se crea consultorio.db junto a este archivo.
-DB_PATH = Path(os.getenv("DB_PATH", Path(__file__).with_name("consultorio.db")))
+from consultorio.datos.conexion import DB_PATH, obtener_conexion
+from consultorio.seguridad.passwords import generar_salt, hash_password
+
+
+# Credenciales de demostración. Cambiar en un entorno real.
+RECEPCIONISTA_INICIAL = {
+    "dni": "70000001",
+    "nombre": "Recepción Central",
+    "telefono": "900000000",
+    "email": "recepcion@consultorio.pe",
+    "password": "recepcion123",
+}
 
 
 DOCTORES_INICIALES = [
@@ -20,23 +27,6 @@ DOCTORES_INICIALES = [
     (9, "Sofía Herrera", "Neuropsicología", "09:00", "17:00"),
     (10, "Andrés Paredes", "Psicología Clínica", "10:00", "18:00"),
 ]
-
-
-@contextmanager
-def obtener_conexion():
-    """Abre SQLite, hace commit/rollback y cierra la conexión al salir."""
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conexion = sqlite3.connect(DB_PATH)
-    conexion.row_factory = sqlite3.Row
-    conexion.execute("PRAGMA foreign_keys = ON")
-    try:
-        yield conexion
-        conexion.commit()
-    except Exception:
-        conexion.rollback()
-        raise
-    finally:
-        conexion.close()
 
 
 def _columnas(conexion, tabla):
@@ -74,6 +64,54 @@ def _migrar_esquema(conexion):
         CREATE INDEX IF NOT EXISTS idx_citas_paciente
         ON citas (paciente_id)
     """)
+
+
+def _sembrar_recepcionista(conexion):
+    """Crea la cuenta de recepción solo si no existe todavía.
+
+    El seed es idempotente: no sobreescribe contraseñas ni datos editados.
+    """
+    datos = RECEPCIONISTA_INICIAL
+
+    existente = conexion.execute(
+        "SELECT id FROM recepcionistas WHERE dni = ?",
+        (datos["dni"],),
+    ).fetchone()
+    if existente:
+        return
+
+    paciente = conexion.execute(
+        "SELECT id FROM pacientes WHERE dni = ?",
+        (datos["dni"],),
+    ).fetchone()
+    if paciente:
+        print(
+            "Advertencia: no se creó la cuenta de recepcionista porque "
+            f"el DNI {datos['dni']} ya pertenece a un paciente."
+        )
+        return
+
+    salt = generar_salt()
+    try:
+        conexion.execute("""
+            INSERT INTO recepcionistas
+                (dni, nombre, telefono, email,
+                 password_hash, password_salt, creado_en)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (
+            datos["dni"],
+            datos["nombre"],
+            datos["telefono"],
+            datos["email"],
+            hash_password(datos["password"], salt),
+            salt,
+            datetime.now().isoformat(timespec="seconds"),
+        ))
+    except sqlite3.IntegrityError:
+        print(
+            "Advertencia: no se pudo crear la cuenta de recepcionista "
+            "(el email ya está registrado)."
+        )
 
 
 def inicializar_base_datos():
@@ -117,6 +155,19 @@ def inicializar_base_datos():
             )
         """)
 
+        conexion.execute("""
+            CREATE TABLE IF NOT EXISTS recepcionistas (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                dni TEXT UNIQUE NOT NULL,
+                nombre TEXT NOT NULL,
+                telefono TEXT NOT NULL,
+                email TEXT UNIQUE,
+                password_hash TEXT NOT NULL,
+                password_salt TEXT NOT NULL,
+                creado_en TEXT NOT NULL
+            )
+        """)
+
         _migrar_esquema(conexion)
 
         conexion.executemany("""
@@ -124,6 +175,8 @@ def inicializar_base_datos():
                 (id, nombre, especialidad, hora_inicio, hora_fin)
             VALUES (?, ?, ?, ?, ?)
         """, DOCTORES_INICIALES)
+
+        _sembrar_recepcionista(conexion)
 
 
 if __name__ == "__main__":
