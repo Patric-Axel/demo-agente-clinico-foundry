@@ -1,0 +1,109 @@
+import unittest
+from unittest.mock import patch
+
+from base_web import PASSWORD_PACIENTE, BaseWebTest
+
+
+class ChatPacienteWebTest(BaseWebTest):
+    def setUp(self):
+        super().setUp()
+        self.paciente = self.crear_paciente()
+        self.iniciar_sesion(self.paciente["dni"], PASSWORD_PACIENTE)
+
+    def test_chat_se_renderiza_para_el_paciente(self):
+        respuesta = self.client.get("/paciente")
+        self.assertEqual(respuesta.status_code, 200)
+        texto = respuesta.get_data(as_text=True)
+        self.assertIn("Hola, Ana", texto)
+        self.assertIn("Alicia", texto)
+
+    def test_api_chat_devuelve_respuesta_y_guarda_hilo(self):
+        with patch("consultorio.web.paciente.Conversacion") as conversacion:
+            instancia = conversacion.return_value
+            instancia.preguntar.return_value = "Claro, te ayudo con tu cita."
+            instancia.ultima_respuesta_id = "resp-123"
+
+            respuesta = self.client.post(
+                "/api/chat",
+                json={"mensaje": "Quiero una cita"},
+                headers=self.cabeceras(),
+            )
+
+        self.assertEqual(respuesta.status_code, 200)
+        datos = respuesta.get_json()
+        self.assertTrue(datos["success"])
+        self.assertEqual(
+            datos["respuesta"], "Claro, te ayudo con tu cita."
+        )
+
+        with self.client.session_transaction() as sesion:
+            self.assertEqual(
+                sesion.get("conv_respuesta_id"), "resp-123"
+            )
+
+    def test_api_chat_reutiliza_el_hilo_previo(self):
+        with self.client.session_transaction() as sesion:
+            sesion["conv_respuesta_id"] = "resp-previo"
+
+        with patch("consultorio.web.paciente.Conversacion") as conversacion:
+            instancia = conversacion.return_value
+            instancia.preguntar.return_value = "Seguimos."
+            instancia.ultima_respuesta_id = "resp-nuevo"
+
+            respuesta = self.client.post(
+                "/api/chat",
+                json={"mensaje": "Continúa"},
+                headers=self.cabeceras(),
+            )
+
+        self.assertEqual(respuesta.status_code, 200)
+        conversacion.assert_called_once_with("resp-previo")
+
+    def test_api_chat_rechaza_mensaje_vacio(self):
+        respuesta = self.client.post(
+            "/api/chat",
+            json={"mensaje": "   "},
+            headers=self.cabeceras(),
+        )
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertIn("Escribe un mensaje", respuesta.get_json()["mensaje"])
+
+    def test_api_chat_informa_error_del_modelo(self):
+        with patch("consultorio.web.paciente.Conversacion") as conversacion:
+            conversacion.return_value.preguntar.side_effect = RuntimeError(
+                "Faltan variables de entorno"
+            )
+
+            respuesta = self.client.post(
+                "/api/chat",
+                json={"mensaje": "Hola"},
+                headers=self.cabeceras(),
+            )
+
+        self.assertEqual(respuesta.status_code, 502)
+        datos = respuesta.get_json()
+        self.assertFalse(datos["success"])
+        self.assertIn("No pude conectar", datos["mensaje"])
+
+    def test_api_reiniciar_limpia_el_hilo(self):
+        with self.client.session_transaction() as sesion:
+            sesion["conv_respuesta_id"] = "resp-123"
+
+        respuesta = self.client.post(
+            "/api/reiniciar", headers=self.cabeceras()
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        with self.client.session_transaction() as sesion:
+            self.assertIsNone(sesion.get("conv_respuesta_id"))
+
+    def test_api_chat_exige_csrf(self):
+        respuesta = self.client.post(
+            "/api/chat", json={"mensaje": "Hola"}
+        )
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertFalse(respuesta.get_json()["success"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -53,3 +53,13 @@ Cada nueva tarea añade una sección numerada al final del archivo.
 - **Propuesta de la IA:** Extraer `_pedir_filtros_citas` y `_imprimir_citas` en `interfaz/admin.py`, compartidos por listado y cancelación; al cancelar, pedir fecha, estado, doctor y DNI, mostrar las coincidencias y aceptar solo un `cita_id` de los resultados filtrados antes de confirmar. Pruebas TDD para filtros aplicados, ID fuera de resultados y ausencia de coincidencias.
 - **Mi decisión:** Aprobado. La cancelación ahora replica el flujo de búsqueda del listado y evita cancelar una cita que no esté entre los resultados mostrados.
 
+---
+
+## Tarea 6
+
+- **Fecha:** 2026-12-03
+- **Detalle de la tarea:** Migrar el proyecto de consola a una interfaz web manteniendo la consola, con paridad funcional para pacientes y recepción, y un diseño responsive, moderno, cálido y cuidado en UX/UI.
+- **Prompt inicial:** «queremos realizar la migracion de este proyecto a un proyecto web y dejar la consola» · «una web responsiba, moderna y calida, con diseño UX/UI»
+- **Propuesta de la IA:** Añadir Flask + Jinja + JS vanilla sin build step sobre el dominio existente: `crear_app()` con sesión firmada, CSRF, decoradores de rol y cabeceras de seguridad; chat del paciente con `Conversacion` por sesión (`previous_response_id` en la cookie); panel de recepción con listados, filtros, cancelación validada contra el listado filtrado y CRUD de doctores; SQLite con `busy_timeout` y WAL con fallback; diseño cálido en crema, terracota y salvia con tipografía Fraunces + Inter, tarjetas suaves, modales nativos, tablas responsive, estados vacíos, toasts, accesibilidad y `prefers-reduced-motion`. Mantener `app.py` y las pruebas de consola intactas, y añadir 35 pruebas web con SQLite temporal y el agente mockeado.
+- **Mi decisión:** Aprobado. Se implementó la web completa en `web.py` y `consultorio/web/`, se conservó la consola con el envoltorio de compatibilidad del agente, se añadieron `requirements.txt`, configuración de `SECRET_KEY`/`SQLITE_JOURNAL`, documentación y pruebas. Resultado: 129 pruebas en verde (94 previas + 35 web). Ajustes finales tras revisión visual con Edge headless en escritorio y móvil: se renombraron las burbujas decorativas del acceso a `.adorno` para evitar el choque con las burbujas del chat, se corrigió el texto de ayuda del modal de doctores y se fijaron los `step` de los horarios a horas exactas.
+

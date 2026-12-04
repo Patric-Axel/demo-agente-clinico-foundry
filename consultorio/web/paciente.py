@@ -1,0 +1,63 @@
+from flask import Blueprint, jsonify, render_template, request, session
+
+from consultorio.agente.cliente import Conversacion
+from consultorio.web.sesion import requiere_rol, usuario_actual
+
+bp_paciente = Blueprint("paciente", __name__)
+
+LONGITUD_MAXIMA_MENSAJE = 2000
+
+
+@bp_paciente.route("/paciente")
+@requiere_rol("paciente")
+def chat():
+    return render_template("chat.html", usuario=usuario_actual())
+
+
+@bp_paciente.route("/api/chat", methods=["POST"])
+@requiere_rol("paciente")
+def api_chat():
+    datos = request.get_json(silent=True) or {}
+    mensaje = str(datos.get("mensaje") or "").strip()
+
+    if not mensaje:
+        return jsonify({
+            "success": False,
+            "mensaje": "Escribe un mensaje antes de enviar.",
+        }), 400
+
+    if len(mensaje) > LONGITUD_MAXIMA_MENSAJE:
+        return jsonify({
+            "success": False,
+            "mensaje": (
+                "Tu mensaje es demasiado largo. Intenta resumirlo un poco."
+            ),
+        }), 400
+
+    usuario = usuario_actual()
+    conversacion = Conversacion(session.get("conv_respuesta_id"))
+
+    try:
+        respuesta = conversacion.preguntar(mensaje, usuario["id"])
+    except Exception as error:
+        return jsonify({
+            "success": False,
+            "mensaje": (
+                "No pude conectar con el asistente en este momento. "
+                f"Detalle: {error}"
+            ),
+        }), 502
+
+    session["conv_respuesta_id"] = conversacion.ultima_respuesta_id
+
+    return jsonify({"success": True, "respuesta": respuesta})
+
+
+@bp_paciente.route("/api/reiniciar", methods=["POST"])
+@requiere_rol("paciente")
+def api_reiniciar():
+    session.pop("conv_respuesta_id", None)
+    return jsonify({
+        "success": True,
+        "mensaje": "Conversación reiniciada.",
+    })

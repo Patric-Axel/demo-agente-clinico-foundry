@@ -9,21 +9,23 @@ Todo el código, el SQL, los prompts y los textos de usuario están en español;
 - Registra la tarea al completarla, antes de cerrar la respuesta.
 
 ## Comandos
-- `python app.py` — login/registro y enrutado por rol: chat para pacientes, menú administrativo para recepcionistas. Crea o migra la BD al iniciar.
+- `python app.py` — consola: login/registro y enrutado por rol (chat para pacientes, menú administrativo para recepcionistas). Crea o migra la BD al iniciar.
+- `python web.py` — web Flask en `http://127.0.0.1:5000`; misma lógica que la consola. Expone `app` para gunicorn (`web:app`).
+- `pip install -r requirements.txt` — dependencias (`Flask`, `openai`; `gunicorn` solo en Linux).
 - `python -m consultorio.datos.esquema` — crea/migra las tablas, siembra los 10 doctores y la cuenta de recepción.
 - `python -m consultorio.herramientas.ver_registros` — volcado local de pacientes, recepcionistas y citas; solo para depuración.
-- `python -m unittest discover -s tests -v` — suite de reglas de citas, autenticación, servicios de recepción y menú administrativo con SQLite temporal; no llama a Foundry.
-- No hay `requirements.txt` ni `pyproject.toml`: instala el SDK `openai` manualmente.
+- `python -m unittest discover -s tests -v` — suite de reglas de citas, autenticación, servicios de recepción, menú administrativo y rutas web con SQLite temporal; no llama a Foundry.
 
 ## Entorno
 - Variables usadas: `FOUNDRY_ACCOUNT`, `FOUNDRY_MODEL`, `API_KEY_FOUNDRY`. El endpoint se construye como `https://{FOUNDRY_ACCOUNT}.services.ai.azure.com/openai/v1`.
 - `.env` y `.env.example` usan sintaxis `export` (bash) y **no se cargan automáticamente** (no hay `load_dotenv`). Hay que exportarlas en la shell, o usar `$env:NOMBRE="..."` en PowerShell.
-- El cliente OpenAI es perezoso: sin variables de entorno el login funciona, pero el chat falla con un mensaje claro.
-- `DB_PATH` cambia la ubicación de SQLite (en App Service: `/home/data/consultorio.db`). `FOUNDRY_PROJECT` y `FOUNDRY_MODEL_VERSION` están en `.env` pero el código no las usa.
+- El cliente OpenAI es perezoso: sin variables de entorno el login funciona (consola y web), pero el chat falla con un mensaje claro.
+- `SECRET_KEY` firma la sesión de Flask; sin ella se genera una efímera con advertencia. `HTTPS=1` marca la cookie como `Secure`.
+- `DB_PATH` cambia la ubicación de SQLite (en App Service: `/home/data/consultorio.db`). `SQLITE_JOURNAL` permite `wal` (por defecto) o `delete` si el disco no soporta WAL. `FOUNDRY_PROJECT` y `FOUNDRY_MODEL_VERSION` están en `.env` pero el código no las usa.
 - Por defecto la BD se crea en la raíz del proyecto (`Path(__file__).parents[2] / "consultorio.db"`).
 
 ## Arquitectura
-- `app.py`: punto de entrada. Carga el esquema, muestra el login y enruta según `usuario["rol"]`.
+- `app.py`: punto de entrada de la consola. Carga el esquema, muestra el login y enruta según `usuario["rol"]`. La web es independiente (`web.py`) y comparte dominio.
 - `consultorio/datos/conexion.py`: `DB_PATH` y `obtener_conexion()` (context manager real con commit/rollback y cierre).
 - `consultorio/datos/esquema.py`: esquema + migración idempotente (`PRAGMA table_info` + `ALTER TABLE`), índice único parcial `(fecha, hora) WHERE estado IN ('reservado','confirmado')` y seeds idempotentes de doctores y recepción.
 - `consultorio/seguridad/passwords.py`: PBKDF2-SHA256 (200k iteraciones + salt por usuario).
@@ -31,17 +33,27 @@ Todo el código, el SQL, los prompts y los textos de usuario están en español;
 - `consultorio/dominio/citas.py`: reglas de negocio del paciente. `RESERVA_TTL_MINUTOS = 5`, `HORAS_VALIDAS` 08:00–17:00, sesiones de 45 min y restricción global de horario.
 - `consultorio/dominio/recepcion.py`: servicios administrativos: listar pacientes/citas, cancelar cualquier cita confirmada, registrar y actualizar doctores.
 - `consultorio/agente/tools.py`: `TOOLS` en formato Responses API (campos planos `type`/`name`/`parameters`) y `crear_funciones(paciente_id)`, que cierra el `paciente_id` en las lambdas.
-- `consultorio/agente/cliente.py`: cliente Foundry, bucle de hasta 6 rondas de herramientas y `previous_response_id`.
+- `consultorio/agente/cliente.py`: cliente Foundry, clase `Conversacion` (un `previous_response_id` por usuario/sesión) y bucle de hasta 6 rondas de herramientas. Las funciones `preguntar_agente()`/`reiniciar_conversacion()` se mantienen como envoltorio del hilo global de la consola.
 - `consultorio/agente/prompts.py`: instrucciones de Alicia.
 - `consultorio/interfaz/login.py`: login/registro por consola.
 - `consultorio/interfaz/chat.py`: sesión de chat del paciente.
 - `consultorio/interfaz/admin.py`: menú administrativo de la recepcionista (sin chat).
 - `consultorio/interfaz/consola.py`: `pausar()` para los menús.
+- `web.py`: punto de entrada web; crea la app Flask y expone `app` para gunicorn.
+- `consultorio/web/__init__.py`: `crear_app()`, configuración de sesión, CSRF, contexto Jinja, cabeceras de seguridad y manejo de 404/413.
+- `consultorio/web/sesion.py`: decoradores `requiere_login`/`requiere_rol`, generación y validación del token CSRF.
+- `consultorio/web/auth.py`: rutas `/`, `/login`, `/registro` y `/logout`; guarda `usuario` y limpia la conversación al iniciar sesión.
+- `consultorio/web/paciente.py`: `/paciente`, `/api/chat` y `/api/reiniciar`; guarda el `previous_response_id` en la sesión de Flask.
+- `consultorio/web/recepcion.py`: `/recepcion` y APIs de pacientes, doctores y citas; la cancelación valida que el `cita_id` pertenezca al listado filtrado.
+- `consultorio/web/plantillas/` y `estaticos/`: interfaz Jinja + CSS cálido y JS vanilla, sin build step.
 
 ## Reglas que no se deben romper
 - Toda operación de citas del paciente filtra por el `paciente_id` de la sesión. Nunca añadas tools que acepten `paciente_id` o `dni` desde el modelo.
-- La recepcionista no usa el chat ni tools del agente; opera desde `interfaz/admin.py` con los servicios de `dominio/recepcion.py`.
-- En el menú de recepción, la cancelación reutiliza los mismos filtros del listado (`fecha`, `estado`, `doctor_id`, `dni`), muestra las coincidencias y solo permite elegir un `cita_id` de esos resultados.
+- La recepcionista no usa el chat ni tools del agente; opera desde `interfaz/admin.py` o `web/recepcion.py` con los servicios de `dominio/recepcion.py`.
+- En el menú de recepción (consola y web), la cancelación reutiliza los mismos filtros del listado (`fecha`, `estado`, `doctor_id`, `dni`), muestra las coincidencias y solo permite cancelar un `cita_id` de esos resultados.
+- La web exige login y valida el rol: un paciente no entra a `/recepcion` ni a las APIs administrativas; una recepcionista no entra a `/paciente` ni usa el chat.
+- Todo POST/PUT/PATCH/DELETE exige token CSRF (campo oculto en formularios o cabecera `X-CSRF-Token` en las APIs). No lo desactives salvo en pruebas.
+- La conversación del agente es por sesión: guarda `conv_respuesta_id` en la sesión y bórralo al iniciar sesión, cerrar sesión o pulsar reiniciar.
 - Los estados son `reservado` → `confirmado` → `cancelado`, y `reservado` → `expirado`. Las reservas expiradas se liberan de forma perezosa en `liberar_reservas_expiradas()`.
 - Solo se pueden cancelar citas en estado `confirmado`. La cancelación de recepción es por `cita_id` y no se filtra por paciente.
 - El paciente solo puede cancelar con al menos `CANCELACION_MINIMA_HORAS = 24` horas de anticipación. Si falta menos, `cancelar_cita` rechaza la operación y el agente debe derivarlo a recepción. La recepción sí puede cancelar sin esa restricción.
@@ -54,6 +66,11 @@ Todo el código, el SQL, los prompts y los textos de usuario están en español;
 ## Gotchas
 - La migración marca las citas antiguas como `confirmado`. Si hay duplicados de `(fecha, hora)`, el índice único no se crea y se imprime una advertencia.
 - Las pruebas reasignan `consultorio.datos.conexion.DB_PATH` en `setUp`; no compartas conexiones entre pruebas.
+- Las pruebas web crean la app con `crear_app({"TESTING": True, "SECRET_KEY": ...})` y usan `session_transaction()` para obtener el token CSRF.
+- El token CSRF se regenera al iniciar sesión (`session.clear()`); vuelve a leerlo con `session_transaction()` antes de cada POST.
 - El seed de recepción no sobreescribe datos existentes y se omite si el DNI ya pertenece a un paciente.
 - Un paciente demo sin contraseña puede activar su cuenta registrándose con su DNI. Es intencional para la demo.
-- `consultorio.db` y `__pycache__/` están gitignored; no los commitees.
+- `obtener_conexion()` activa `busy_timeout` y WAL por defecto. En discos sin soporte WAL (por ejemplo Azure Files) define `SQLITE_JOURNAL=delete`.
+- `web.py` importa `app` al cargar el módulo: si falta `SECRET_KEY` genera una efímera; en producción defínela para no invalidar sesiones al reiniciar.
+- Los mensajes del chat se renderizan con `textContent` en `chat.js`; no uses `innerHTML` con texto del modelo.
+- `consultorio.db`, `consultorio.db-wal`, `consultorio.db-shm` y `__pycache__/` están gitignored; no los commitees.

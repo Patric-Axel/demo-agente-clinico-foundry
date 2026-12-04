@@ -4,3 +4,6 @@
 __pycache__/
 *.pyc
 consultorio.db
+consultorio.db-wal
+consultorio.db-shm
+.pytest_cache/

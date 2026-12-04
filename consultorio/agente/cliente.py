@@ -11,14 +11,7 @@ FOUNDRY_ACCOUNT = os.getenv("FOUNDRY_ACCOUNT")
 MODEL = os.getenv("FOUNDRY_MODEL")
 API_KEY = os.getenv("API_KEY_FOUNDRY")
 
-_ultima_respuesta_id = None
 _cliente = None
-
-
-def reiniciar_conversacion():
-    """Olvida el hilo anterior sin cerrar la sesión del usuario."""
-    global _ultima_respuesta_id
-    _ultima_respuesta_id = None
 
 
 def obtener_cliente():
@@ -62,69 +55,94 @@ def _ejecutar_herramienta(funciones, nombre, argumentos):
         }
 
 
+class Conversacion:
+    """Hilo de conversación independiente.
+
+    Cada usuario (consola o sesión web) mantiene su propio
+    ``ultima_respuesta_id`` para que el modelo recuerde solo su contexto.
+    """
+
+    def __init__(self, ultima_respuesta_id=None):
+        self.ultima_respuesta_id = ultima_respuesta_id
+
+    def reiniciar(self):
+        """Olvida el hilo anterior sin cerrar la sesión del usuario."""
+        self.ultima_respuesta_id = None
+
+    def preguntar(self, mensaje_usuario: str, paciente_id: int):
+        cliente = obtener_cliente()
+        funciones = crear_funciones(paciente_id)
+
+        parametros = {
+            "model": MODEL,
+            "instructions": (
+                SYSTEM_PROMPT
+                + f"\nFecha de hoy: {date.today().isoformat()}."
+            ),
+            "input": mensaje_usuario,
+            "tools": TOOLS,
+        }
+
+        if self.ultima_respuesta_id:
+            parametros["previous_response_id"] = self.ultima_respuesta_id
+
+        respuesta = cliente.responses.create(**parametros)
+
+        # El modelo puede encadenar varias herramientas (por ejemplo:
+        # consultar_disponibilidad -> reservar_cita).
+        for _ in range(6):
+            llamadas = [
+                item for item in respuesta.output
+                if item.type == "function_call"
+            ]
+
+            if not llamadas:
+                break
+
+            salidas = []
+
+            for llamada in llamadas:
+                try:
+                    argumentos = (
+                        json.loads(llamada.arguments)
+                        if llamada.arguments
+                        else {}
+                    )
+                except json.JSONDecodeError:
+                    resultado = {
+                        "success": False,
+                        "mensaje": "Argumentos inválidos para la herramienta.",
+                    }
+                else:
+                    resultado = _ejecutar_herramienta(
+                        funciones, llamada.name, argumentos
+                    )
+
+                salidas.append({
+                    "type": "function_call_output",
+                    "call_id": llamada.call_id,
+                    "output": json.dumps(resultado, ensure_ascii=False),
+                })
+
+            respuesta = cliente.responses.create(
+                model=MODEL,
+                previous_response_id=respuesta.id,
+                input=salidas,
+            )
+
+        self.ultima_respuesta_id = respuesta.id
+
+        return respuesta.output_text or "(El modelo no devolvió texto.)"
+
+
+_conversacion_consola = Conversacion()
+
+
+def reiniciar_conversacion():
+    """Reinicia el hilo de la consola (compatibilidad con la interfaz actual)."""
+    _conversacion_consola.reiniciar()
+
+
 def preguntar_agente(mensaje_usuario: str, paciente_id: int):
-    global _ultima_respuesta_id
-
-    cliente = obtener_cliente()
-    funciones = crear_funciones(paciente_id)
-
-    parametros = {
-        "model": MODEL,
-        "instructions": (
-            SYSTEM_PROMPT
-            + f"\nFecha de hoy: {date.today().isoformat()}."
-        ),
-        "input": mensaje_usuario,
-        "tools": TOOLS,
-    }
-
-    if _ultima_respuesta_id:
-        parametros["previous_response_id"] = _ultima_respuesta_id
-
-    respuesta = cliente.responses.create(**parametros)
-
-    # El modelo puede encadenar varias herramientas (por ejemplo:
-    # consultar_disponibilidad -> reservar_cita).
-    for _ in range(6):
-        llamadas = [
-            item for item in respuesta.output
-            if item.type == "function_call"
-        ]
-
-        if not llamadas:
-            break
-
-        salidas = []
-
-        for llamada in llamadas:
-            try:
-                argumentos = (
-                    json.loads(llamada.arguments)
-                    if llamada.arguments
-                    else {}
-                )
-            except json.JSONDecodeError:
-                resultado = {
-                    "success": False,
-                    "mensaje": "Argumentos inválidos para la herramienta.",
-                }
-            else:
-                resultado = _ejecutar_herramienta(
-                    funciones, llamada.name, argumentos
-                )
-
-            salidas.append({
-                "type": "function_call_output",
-                "call_id": llamada.call_id,
-                "output": json.dumps(resultado, ensure_ascii=False),
-            })
-
-        respuesta = cliente.responses.create(
-            model=MODEL,
-            previous_response_id=respuesta.id,
-            input=salidas,
-        )
-
-    _ultima_respuesta_id = respuesta.id
-
-    return respuesta.output_text or "(El modelo no devolvió texto.)"
+    """Envía un mensaje usando el hilo global de la consola."""
+    return _conversacion_consola.preguntar(mensaje_usuario, paciente_id)

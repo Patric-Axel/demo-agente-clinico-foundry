@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="theme-color" content="#faf5ee">
+  <title>{% block titulo %}Alicia · Consultorio Psicológico{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%23c06b45'/%3E%3Cpath d='M24 35c-6.2-3.7-10.5-7.7-10.5-12.5A5.8 5.8 0 0 1 24 18a5.8 5.8 0 0 1 10.5 4.5C34.5 27.3 30.2 31.3 24 35Z' fill='%23fff7ef'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='estilos.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block cuerpo_clase %}{% endblock %}">
+  {% block contenido %}{% endblock %}
+  {% block scripts %}{% endblock %}
+</body>
+</html>

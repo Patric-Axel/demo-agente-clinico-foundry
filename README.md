@@ -1,19 +1,27 @@
-# Agente clínico con login, citas y recepción
+# Alicia · Consultorio Psicológico
 
-Demo de agente conversacional para un consultorio psicológico sobre Azure AI
-Foundry (Responses API + Function Calling). Incluye:
+Demo de agente clínico para un consultorio psicológico sobre **Azure AI
+Foundry** (Responses API + Function Calling). El proyecto tiene dos interfaces
+que comparten la misma lógica de negocio:
+
+- **Web** (Flask + Jinja + JavaScript sin build): experiencia cálida y
+  responsive para pacientes y recepción.
+- **Consola** (`app.py`): se mantiene intacta para demos y depuración.
+
+Funcionalidades:
 
 - Registro e inicio de sesión de pacientes.
+- Chat con Alicia para consultar doctores, horarios y gestionar citas.
 - Reserva temporal de citas, confirmación y cancelación.
-- Consulta de datos y citas propias del paciente.
-- Rol de **recepcionista** precargado, con un menú administrativo de consola:
-  listar pacientes, doctores y citas, cancelar citas, registrar y actualizar
-  doctores.
+- Rol de **recepcionista** con panel web: pacientes, doctores, citas,
+  cancelación, registro y actualización de especialistas.
+- Las mismas reglas de negocio para web y consola.
 
 ## Requisitos
 
 - Python 3.10 o superior.
-- SDK de OpenAI: `pip install openai`.
+- Dependencias: `pip install -r requirements.txt`
+  (`Flask`, `openai`; `gunicorn` solo en Linux).
 - Una cuenta de Azure AI Foundry con un modelo desplegado (solo para el chat).
 
 ## Configuración
@@ -29,32 +37,45 @@ API_KEY_FOUNDRY=tu-api-key
 El endpoint se construye como
 `https://{FOUNDRY_ACCOUNT}.services.ai.azure.com/openai/v1`.
 
+Variables de la web:
+
+| Variable          | Uso                                                        |
+|-------------------|------------------------------------------------------------|
+| `SECRET_KEY`      | Firma las sesiones de Flask. Obligatoria en producción.    |
+| `DB_PATH`         | Ubicación de SQLite. Por defecto `consultorio.db`.         |
+| `SQLITE_JOURNAL`  | `wal` (por defecto) o `delete` si el disco no soporta WAL. |
+| `HTTPS`           | `1` para marcar la cookie de sesión como `Secure`.         |
+| `PORT` / `HOST`   | Puerto y host de `python web.py`.                          |
+
 Ejemplo en PowerShell:
 
 ```powershell
 $env:FOUNDRY_ACCOUNT = "mi-cuenta"
 $env:FOUNDRY_MODEL = "mi-modelo"
 $env:API_KEY_FOUNDRY = "mi-api-key"
-python app.py
+$env:SECRET_KEY = "una-clave-larga-y-aleatoria"
+python web.py
 ```
 
 `.env` y `.env.example` son solo referencia (sintaxis `export` de bash): la
 aplicación **no** los carga automáticamente.
 
-Opcional, para cambiar la ubicación de SQLite (por ejemplo en Azure App Service):
+## Ejecutar
 
-```text
-DB_PATH=/home/data/consultorio.db
+### Web
+
+```bash
+python web.py
 ```
 
-## Ejecutar
+Abre `http://127.0.0.1:5000`. La primera ejecución crea o migra la base,
+siembra 10 doctores y la cuenta de recepción.
+
+### Consola
 
 ```bash
 python app.py
 ```
-
-La primera ejecución crea o migra `consultorio.db`, siembra 10 doctores y crea
-la cuenta de recepción si no existe.
 
 Comandos auxiliares:
 
@@ -67,12 +88,13 @@ python -m consultorio.herramientas.ver_registros # volcado local de datos
 
 ### Pacientes
 
-1. Elige `2) Registrarse` y crea la cuenta con DNI, nombre, teléfono, email y
-   contraseña (mínimo 8 caracteres).
+1. Entra a la web y elige **Crear una cuenta** (DNI, nombre, teléfono, email y
+   contraseña de mínimo 8 caracteres).
 2. Inicia sesión con **DNI + contraseña**.
-3. Conversa con Alicia: pide doctores, consulta horarios, reserva, confirma,
-   cancela o revisa tus citas.
-4. `reiniciar` limpia la conversación (no la sesión); `salir` cierra sesión.
+3. Conversa con Alicia: pide especialistas, consulta horarios, reserva,
+   confirma, cancela o revisa tus citas.
+4. El botón de reinicio limpia la conversación (no la sesión); el botón de
+   salida cierra sesión.
 
 Cada paciente solo puede ver y modificar sus propios datos. Las herramientas del
 modelo reciben el paciente desde la sesión, nunca desde el texto del chat.
@@ -87,28 +109,28 @@ La cuenta se crea automáticamente la primera vez que se inicializa la base:
 | Contraseña | `recepcion123`      |
 | Nombre     | `Recepción Central` |
 
-Al iniciar sesión, el sistema detecta el rol y abre el menú administrativo (no
-usa el chat):
+Al iniciar sesión, la web detecta el rol y abre el panel administrativo (no usa
+el chat):
 
-1. Listar pacientes.
-2. Listar doctores con especialidad y horario.
-3. Listar citas con filtros opcionales por fecha, estado, doctor o DNI.
-4. Cancelar una cita confirmada de cualquier paciente, buscándola con los
-   mismos filtros del listado (fecha, estado, doctor y DNI).
-5. Registrar un doctor con nombre, especialidad y horario.
-6. Actualizar parcialmente un doctor (vacío conserva el valor actual).
-7. Cerrar sesión.
+1. **Pacientes**: listado con búsqueda por nombre, DNI o email.
+2. **Doctores**: listado del equipo, alta y edición de horarios.
+3. **Citas**: filtros por fecha, estado, doctor y DNI.
+4. **Cancelar**: se buscan las citas con los mismos filtros del listado y solo
+   se puede cancelar una cita confirmada que aparezca en esos resultados.
+5. **Cerrar sesión**.
 
-La recepcionista no puede registrarse desde el menú de pacientes; su cuenta es
-precargada. El registro de pacientes rechaza el DNI y el email de recepción.
+La recepcionista no puede registrarse desde el formulario de pacientes; su
+cuenta es precargada. El registro rechaza el DNI y el email de recepción.
 
 ## Estructura del proyecto
 
 ```text
-app.py                              # punto de entrada: login y enrutado por rol
+app.py                              # consola: login y enrutado por rol
+web.py                              # web: crea la app Flask (expone app)
+requirements.txt                    # dependencias
 consultorio/
   datos/
-    conexion.py                     # conexión SQLite y DB_PATH
+    conexion.py                     # SQLite, DB_PATH, WAL y busy_timeout
     esquema.py                      # creación, migración y seed
   seguridad/
     passwords.py                    # PBKDF2-SHA256
@@ -118,14 +140,22 @@ consultorio/
     citas.py                        # reglas de citas del paciente
     recepcion.py                    # servicios administrativos
   agente/
-    cliente.py                      # cliente Foundry y bucle de herramientas
+    cliente.py                      # cliente Foundry, Conversacion y bucle
     prompts.py                      # instrucciones de Alicia
     tools.py                        # tools cerradas sobre paciente_id
   interfaz/
-    login.py                        # menú de sesión
-    chat.py                         # chat del paciente
-    admin.py                        # menú de la recepcionista
+    login.py                        # menú de sesión de consola
+    chat.py                         # chat del paciente en consola
+    admin.py                        # menú de la recepcionista en consola
     consola.py                      # utilidades de consola
+  web/
+    __init__.py                     # crear_app, CSRF, sesión y cabeceras
+    sesion.py                       # decoradores de login/rol y CSRF
+    auth.py                         # login, registro, logout
+    paciente.py                     # vista y API del chat
+    recepcion.py                    # panel y APIs administrativas
+    plantillas/                     # Jinja: acceso, chat, panel y errores
+    estaticos/                      # CSS cálido y JS sin build
   herramientas/
     ver_registros.py                # volcado de depuración
 tests/                              # suite con SQLite temporal
@@ -168,6 +198,42 @@ tests/                              # suite con SQLite temporal
 
 Las reservas expiradas se liberan de forma perezosa al consultar o reservar.
 
+## Diseño web
+
+- Paleta cálida (crema, terracota y salvia), tipografía Fraunces + Inter y
+  tarjetas con sombras suaves.
+- Acceso con panel de marca y formulario; chat con burbujas, sugerencias,
+  indicador de escritura y composer autoajustable.
+- Panel de recepción con navegación lateral, estadísticas, filtros, tablas
+  responsive y modales nativos para doctores y cancelaciones.
+- Respeta `prefers-reduced-motion`, incluye foco visible, etiquetas accesibles y
+  renderiza los mensajes con `textContent` para evitar XSS.
+
+## Seguridad
+
+- Contraseñas con PBKDF2-SHA256 (200 000 iteraciones + salt por usuario).
+- Sesión firmada con `SECRET_KEY`, cookie `HttpOnly` y `SameSite=Lax`.
+- Token CSRF en formularios y en la cabecera `X-CSRF-Token` de las APIs.
+- Cabeceras `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`,
+  `Permissions-Policy` y CSP.
+- Decoradores de rol: el paciente no entra al panel y la recepcionista no usa el
+  chat.
+- La conversación del agente se guarda por sesión (`previous_response_id`).
+
+## Despliegue en Azure App Service
+
+1. Define `SECRET_KEY`, `FOUNDRY_ACCOUNT`, `FOUNDRY_MODEL` y `API_KEY_FOUNDRY`
+   en **Configuration → Application settings**.
+2. Define `DB_PATH=/home/data/consultorio.db` para conservar SQLite en el
+   almacenamiento persistente.
+3. Comando de inicio:
+
+   ```bash
+   gunicorn --bind 0.0.0.0 --timeout 600 web:app
+   ```
+
+Si el sistema de archivos no soporta WAL, define `SQLITE_JOURNAL=delete`.
+
 ## Pruebas
 
 ```bash
@@ -175,7 +241,8 @@ python -m unittest discover -s tests -v
 ```
 
 Las pruebas usan una base SQLite temporal y no llaman a Foundry. Cubren reglas
-de citas, autenticación, servicios de recepción y el menú administrativo.
+de citas, autenticación, servicios de recepción, menú de consola y las rutas web
+(login, roles, chat mockeado, filtros, cancelación y doctores).
 
 ## Notas
 
