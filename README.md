@@ -11,6 +11,8 @@ que comparten la misma lógica de negocio:
 Funcionalidades:
 
 - Registro e inicio de sesión de pacientes.
+- Recuperación de contraseña por correo con enlace de un solo uso (pacientes
+  y recepción).
 - Chat con Alicia para consultar doctores, horarios y gestionar citas.
 - Reserva temporal de citas, confirmación y cancelación.
 - Rol de **recepcionista** con panel web: pacientes, doctores, citas,
@@ -46,6 +48,21 @@ Variables de la web:
 | `SQLITE_JOURNAL`  | `wal` (por defecto) o `delete` si el disco no soporta WAL. |
 | `HTTPS`           | `1` para marcar la cookie de sesión como `Secure`.         |
 | `PORT` / `HOST`   | Puerto y host de `python web.py`.                          |
+
+Variables de correo y recuperación:
+
+| Variable                       | Uso                                                          |
+|--------------------------------|--------------------------------------------------------------|
+| `PUBLIC_BASE_URL`              | URL pública para los enlaces de recuperación.                |
+| `SMTP_HOST`                    | Servidor SMTP. Sin él se activa el modo demo.                |
+| `SMTP_PORT`                    | Puerto SMTP (587 por defecto).                               |
+| `SMTP_USER`                    | Usuario SMTP (opcional si el servidor no pide login).        |
+| `SMTP_PASSWORD`                | Contraseña SMTP.                                             |
+| `SMTP_FROM`                    | Remitente del correo.                                        |
+| `SMTP_STARTTLS`                | `1` para STARTTLS (por defecto).                             |
+| `SMTP_SSL`                     | `1` para conexión SSL directa.                               |
+| `RECUPERACION_TTL_MINUTOS`     | Vigencia del enlace (30 por defecto).                        |
+| `RECUPERACION_MOSTRAR_ENLACE`  | `1`/`0` para mostrar el enlace en pantalla (solo modo demo).  |
 
 Ejemplo en PowerShell:
 
@@ -99,6 +116,11 @@ python -m consultorio.herramientas.ver_registros # volcado local de datos
 Cada paciente solo puede ver y modificar sus propios datos. Las herramientas del
 modelo reciben el paciente desde la sesión, nunca desde el texto del chat.
 
+Si olvidaste tu contraseña, usa **¿Olvidaste tu contraseña?** en el login:
+indica tu DNI y el correo registrado y abre el enlace recibido para crear una
+nueva. El enlace vence en 30 minutos y solo puede usarse una vez. En la consola,
+la opción **3) Recuperar contraseña** ofrece el mismo flujo.
+
 ### Recepcionista
 
 La cuenta se crea automáticamente la primera vez que se inicializa la base:
@@ -134,8 +156,12 @@ consultorio/
     esquema.py                      # creación, migración y seed
   seguridad/
     passwords.py                    # PBKDF2-SHA256
+    limite_intentos.py              # bloqueo de login en memoria
+  notificaciones/
+    correo.py                       # SMTP, modo demo y correo de recuperación
   autenticacion/
     servicio.py                     # login unificado y registro de pacientes
+    recuperacion.py                 # tokens de recuperación y reseteo
   dominio/
     citas.py                        # reglas de citas del paciente
     recepcion.py                    # servicios administrativos
@@ -151,10 +177,10 @@ consultorio/
   web/
     __init__.py                     # crear_app, CSRF, sesión y cabeceras
     sesion.py                       # decoradores de login/rol y CSRF
-    auth.py                         # login, registro, logout
+    auth.py                         # login, registro, recuperación y logout
     paciente.py                     # vista y API del chat
     recepcion.py                    # panel y APIs administrativas
-    plantillas/                     # Jinja: acceso, chat, panel y errores
+    plantillas/                     # Jinja: acceso, recuperación, chat y panel
     estaticos/                      # CSS cálido y JS sin build
   herramientas/
     ver_registros.py                # volcado de depuración
@@ -219,6 +245,21 @@ Las reservas expiradas se liberan de forma perezosa al consultar o reservar.
 - Decoradores de rol: el paciente no entra al panel y la recepcionista no usa el
   chat.
 - La conversación del agente se guarda por sesión (`previous_response_id`).
+- Recuperación con token aleatorio guardado como SHA-256, de un solo uso, con
+  vencimiento configurable (`RECUPERACION_TTL_MINUTOS`) y límite de solicitudes.
+- Respuesta genérica para no revelar si un DNI o correo está registrado.
+- El enlace de recuperación solo se muestra en pantalla en modo demo; con
+  `SMTP_HOST` configurado nunca se expone, aunque se defina
+  `RECUPERACION_MOSTRAR_ENLACE=1`.
+- Límite de 5 intentos de login fallidos por IP y DNI cada 15 minutos. El estado
+  vive en memoria del proceso; en producción conviene Redis o `Flask-Limiter`
+  para compartirlo entre workers.
+- Los errores internos del agente se registran en el servidor y el usuario recibe
+  un mensaje genérico.
+- `Cache-Control: no-store` en login, registro, recuperación, panel y APIs para
+  que el navegador no guarde tokens ni datos de sesión.
+- Al restablecer la contraseña se cierra la sesión del dispositivo actual; las
+  sesiones abiertas en otros dispositivos siguen vigentes hasta que expiren.
 
 ## Despliegue en Azure App Service
 
@@ -234,6 +275,11 @@ Las reservas expiradas se liberan de forma perezosa al consultar o reservar.
 
 Si el sistema de archivos no soporta WAL, define `SQLITE_JOURNAL=delete`.
 
+Para el correo de recuperación, Azure App Service suele restringir el SMTP
+saliente. En producción usa un proveedor con API (por ejemplo, Azure
+Communication Services Email): el punto de integración es
+`consultorio/notificaciones/correo.py` (`enviar_correo`).
+
 ## Pruebas
 
 ```bash
@@ -241,8 +287,9 @@ python -m unittest discover -s tests -v
 ```
 
 Las pruebas usan una base SQLite temporal y no llaman a Foundry. Cubren reglas
-de citas, autenticación, servicios de recepción, menú de consola y las rutas web
-(login, roles, chat mockeado, filtros, cancelación y doctores).
+de citas, autenticación, recuperación de contraseña, servicios de recepción,
+menú de consola y las rutas web (login, roles, chat mockeado, filtros,
+cancelación y doctores).
 
 ## Notas
 
@@ -252,5 +299,9 @@ de citas, autenticación, servicios de recepción, menú de consola y las rutas 
   se puede crear y se muestra una advertencia.
 - Un paciente creado antes del login (sin contraseña) puede activar su cuenta
   registrándose con su DNI. Es una decisión de demo.
+- Sin `SMTP_HOST`, el correo de recuperación no se envía: se imprime en consola
+  y el enlace se muestra en pantalla (modo demo). No lo uses así en producción.
+- El reseteo cierra la sesión del navegador actual; no revoca sesiones abiertas
+  en otros dispositivos.
 - `ver_registros.py` muestra todos los datos, incluidas recepcionistas: úsalo
   solo en local.

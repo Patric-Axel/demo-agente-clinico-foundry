@@ -36,6 +36,41 @@ class AutenticacionWebTest(BaseWebTest):
             respuesta.get_data(as_text=True),
         )
 
+    def test_login_bloquea_tras_cinco_intentos_fallidos(self):
+        for _ in range(5):
+            respuesta = self.client.post(
+                "/login",
+                data={
+                    "dni": "99999999",
+                    "password": "incorrecta",
+                    "csrf_token": self.token_csrf(),
+                },
+            )
+            self.assertEqual(respuesta.status_code, 401)
+
+        respuesta = self.client.post(
+            "/login",
+            data={
+                "dni": "99999999",
+                "password": "incorrecta",
+                "csrf_token": self.token_csrf(),
+            },
+        )
+        self.assertEqual(respuesta.status_code, 429)
+        self.assertIn(
+            "Demasiados intentos fallidos",
+            respuesta.get_data(as_text=True),
+        )
+        self.assertEqual(respuesta.headers.get("Retry-After"), "900")
+
+    def test_login_y_recuperar_no_se_cachean(self):
+        for ruta in ("/login", "/recuperar"):
+            respuesta = self.client.get(ruta)
+            self.assertEqual(respuesta.status_code, 200)
+            self.assertEqual(
+                respuesta.headers.get("Cache-Control"), "no-store"
+            )
+
     def test_login_paciente_redirige_al_chat(self):
         paciente = self.crear_paciente()
         respuesta = self.iniciar_sesion(paciente["dni"], PASSWORD_PACIENTE)

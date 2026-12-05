@@ -84,6 +84,8 @@ class ChatPacienteWebTest(BaseWebTest):
         datos = respuesta.get_json()
         self.assertFalse(datos["success"])
         self.assertIn("No pude conectar", datos["mensaje"])
+        self.assertNotIn("Faltan variables", datos["mensaje"])
+        self.assertNotIn("Detalle", datos["mensaje"])
 
     def test_api_reiniciar_limpia_el_hilo(self):
         with self.client.session_transaction() as sesion:

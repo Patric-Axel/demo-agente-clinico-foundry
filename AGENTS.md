@@ -18,6 +18,7 @@ Todo el código, el SQL, los prompts y los textos de usuario están en español;
 
 ## Entorno
 - Variables usadas: `FOUNDRY_ACCOUNT`, `FOUNDRY_MODEL`, `API_KEY_FOUNDRY`. El endpoint se construye como `https://{FOUNDRY_ACCOUNT}.services.ai.azure.com/openai/v1`.
+- Recuperación de contraseña: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_STARTTLS`, `SMTP_SSL`, `PUBLIC_BASE_URL`, `RECUPERACION_TTL_MINUTOS` y `RECUPERACION_MOSTRAR_ENLACE`. Sin `SMTP_HOST` el correo se imprime en consola (modo demo).
 - `.env` y `.env.example` usan sintaxis `export` (bash) y **no se cargan automáticamente** (no hay `load_dotenv`). Hay que exportarlas en la shell, o usar `$env:NOMBRE="..."` en PowerShell.
 - El cliente OpenAI es perezoso: sin variables de entorno el login funciona (consola y web), pero el chat falla con un mensaje claro.
 - `SECRET_KEY` firma la sesión de Flask; sin ella se genera una efímera con advertencia. `HTTPS=1` marca la cookie como `Secure`.
@@ -29,7 +30,10 @@ Todo el código, el SQL, los prompts y los textos de usuario están en español;
 - `consultorio/datos/conexion.py`: `DB_PATH` y `obtener_conexion()` (context manager real con commit/rollback y cierre).
 - `consultorio/datos/esquema.py`: esquema + migración idempotente (`PRAGMA table_info` + `ALTER TABLE`), índice único parcial `(fecha, hora) WHERE estado IN ('reservado','confirmado')` y seeds idempotentes de doctores y recepción.
 - `consultorio/seguridad/passwords.py`: PBKDF2-SHA256 (200k iteraciones + salt por usuario).
+- `consultorio/seguridad/limite_intentos.py`: límite de 5 fallos de login por IP+DNI en 15 minutos; estado en memoria, se reinicia en pruebas con `reiniciar()`.
+- `consultorio/notificaciones/correo.py`: envío SMTP, modo demo sin `SMTP_HOST`, enlace y mensaje de recuperación. Es el punto de integración para un proveedor con API (Azure Communication Services en el futuro).
 - `consultorio/autenticacion/servicio.py`: login unificado por DNI; devuelve `rol` (`paciente` o `recepcionista`) y registro de pacientes con validaciones y colisiones de DNI/email.
+- `consultorio/autenticacion/recuperacion.py`: solicitud, validación y reseteo con tokens de un solo uso, TTL, límite de solicitudes y respuesta genérica.
 - `consultorio/dominio/citas.py`: reglas de negocio del paciente. `RESERVA_TTL_MINUTOS = 5`, `HORAS_VALIDAS` 08:00–17:00, sesiones de 45 min y restricción global de horario.
 - `consultorio/dominio/recepcion.py`: servicios administrativos: listar pacientes/citas, cancelar cualquier cita confirmada, registrar y actualizar doctores.
 - `consultorio/agente/tools.py`: `TOOLS` en formato Responses API (campos planos `type`/`name`/`parameters`) y `crear_funciones(paciente_id)`, que cierra el `paciente_id` en las lambdas.
@@ -42,7 +46,7 @@ Todo el código, el SQL, los prompts y los textos de usuario están en español;
 - `web.py`: punto de entrada web; crea la app Flask y expone `app` para gunicorn.
 - `consultorio/web/__init__.py`: `crear_app()`, configuración de sesión, CSRF, contexto Jinja, cabeceras de seguridad y manejo de 404/413.
 - `consultorio/web/sesion.py`: decoradores `requiere_login`/`requiere_rol`, generación y validación del token CSRF.
-- `consultorio/web/auth.py`: rutas `/`, `/login`, `/registro` y `/logout`; guarda `usuario` y limpia la conversación al iniciar sesión.
+- `consultorio/web/auth.py`: rutas `/`, `/login`, `/registro`, `/recuperar`, `/recuperar/<token>` y `/logout`; guarda `usuario`, limpia la conversación al iniciar sesión y cierra la sesión local al restablecer la contraseña.
 - `consultorio/web/paciente.py`: `/paciente`, `/api/chat` y `/api/reiniciar`; guarda el `previous_response_id` en la sesión de Flask.
 - `consultorio/web/recepcion.py`: `/recepcion` y APIs de pacientes, doctores y citas; la cancelación valida que el `cita_id` pertenezca al listado filtrado.
 - `consultorio/web/plantillas/` y `estaticos/`: interfaz Jinja + CSS cálido y JS vanilla, sin build step.
@@ -53,6 +57,14 @@ Todo el código, el SQL, los prompts y los textos de usuario están en español;
 - En el menú de recepción (consola y web), la cancelación reutiliza los mismos filtros del listado (`fecha`, `estado`, `doctor_id`, `dni`), muestra las coincidencias y solo permite cancelar un `cita_id` de esos resultados.
 - La web exige login y valida el rol: un paciente no entra a `/recepcion` ni a las APIs administrativas; una recepcionista no entra a `/paciente` ni usa el chat.
 - Todo POST/PUT/PATCH/DELETE exige token CSRF (campo oculto en formularios o cabecera `X-CSRF-Token` en las APIs). No lo desactives salvo en pruebas.
+- La recuperación de contraseña responde siempre con el mismo mensaje y no revela si el DNI/correo existe; solo aplica a cuentas con `password_hash`.
+- El token de recuperación se guarda como SHA-256, es de un solo uso, vence según `RECUPERACION_TTL_MINUTOS` (30 minutos por defecto) y se invalidan los anteriores al emitir uno nuevo.
+- Máximo 3 solicitudes de recuperación por cuenta cada 15 minutos.
+- El enlace de recuperación solo se muestra en pantalla en modo demo; con `SMTP_HOST` configurado nunca se expone, aunque `RECUPERACION_MOSTRAR_ENLACE=1`.
+- El login bloquea 5 intentos fallidos por IP+DNI durante 15 minutos y responde `429` con `Retry-After`. No apliques el bloqueo a los logins correctos.
+- Los errores internos del agente se registran en el servidor con `current_app.logger.exception`; al usuario solo se le devuelve un mensaje genérico, sin `Detalle:` ni excepciones.
+- Las respuestas de `/login`, `/registro`, `/recuperar`, `/logout`, `/paciente`, `/recepcion` y `/api/` llevan `Cache-Control: no-store`.
+- Al restablecer la contraseña se limpia la sesión del dispositivo actual (`session.clear()`); no se revocan sesiones de otros dispositivos.
 - La conversación del agente es por sesión: guarda `conv_respuesta_id` en la sesión y bórralo al iniciar sesión, cerrar sesión o pulsar reiniciar.
 - Los estados son `reservado` → `confirmado` → `cancelado`, y `reservado` → `expirado`. Las reservas expiradas se liberan de forma perezosa en `liberar_reservas_expiradas()`.
 - Solo se pueden cancelar citas en estado `confirmado`. La cancelación de recepción es por `cita_id` y no se filtra por paciente.
@@ -72,5 +84,10 @@ Todo el código, el SQL, los prompts y los textos de usuario están en español;
 - Un paciente demo sin contraseña puede activar su cuenta registrándose con su DNI. Es intencional para la demo.
 - `obtener_conexion()` activa `busy_timeout` y WAL por defecto. En discos sin soporte WAL (por ejemplo Azure Files) define `SQLITE_JOURNAL=delete`.
 - `web.py` importa `app` al cargar el módulo: si falta `SECRET_KEY` genera una efímera; en producción defínela para no invalidar sesiones al reiniciar.
+- Sin `SMTP_HOST` no se envía correo real: `enviar_correo` imprime el mensaje en consola y `solicitar_recuperacion` devuelve `enlace_demo`; la web y la consola lo muestran.
+- El límite de intentos de login vive en memoria del proceso: con varios workers cada uno lleva su propia cuenta y se pierde al reiniciar. Para producción usa Redis o `Flask-Limiter`.
+- `tests/base_web.py` llama a `limite_intentos.reiniciar()` en `setUp`; si añades pruebas de login, mantén ese reinicio para evitar fugas de estado.
+- Azure App Service suele restringir el SMTP saliente; para producción usa Azure Communication Services Email (API) en `enviar_correo`.
+- El reseteo de contraseña no invalida las cookies de sesión de otros dispositivos; solo limpia la sesión local.
 - Los mensajes del chat se renderizan con `textContent` en `chat.js`; no uses `innerHTML` con texto del modelo.
 - `consultorio.db`, `consultorio.db-wal`, `consultorio.db-shm` y `__pycache__/` están gitignored; no los commitees.

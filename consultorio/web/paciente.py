@@ -1,4 +1,11 @@
-from flask import Blueprint, jsonify, render_template, request, session
+from flask import (
+    Blueprint,
+    current_app,
+    jsonify,
+    render_template,
+    request,
+    session,
+)
 
 from consultorio.agente.cliente import Conversacion
 from consultorio.web.sesion import requiere_rol, usuario_actual
@@ -39,12 +46,14 @@ def api_chat():
 
     try:
         respuesta = conversacion.preguntar(mensaje, usuario["id"])
-    except Exception as error:
+    except Exception:
+        # El detalle queda en el registro del servidor, nunca en la respuesta.
+        current_app.logger.exception("Error al consultar al agente")
         return jsonify({
             "success": False,
             "mensaje": (
                 "No pude conectar con el asistente en este momento. "
-                f"Detalle: {error}"
+                "Inténtalo de nuevo en unos minutos."
             ),
         }), 502
 

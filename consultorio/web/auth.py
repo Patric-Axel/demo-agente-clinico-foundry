@@ -1,11 +1,32 @@
+import os
 import secrets
 
 from flask import Blueprint, redirect, render_template, request, session, url_for
 
+from consultorio.autenticacion.recuperacion import (
+    restablecer_password,
+    solicitar_recuperacion,
+    ttl_minutos,
+    validar_token,
+)
 from consultorio.autenticacion.servicio import autenticar, registrar_usuario
+from consultorio.seguridad import limite_intentos
 from consultorio.web.sesion import usuario_actual
 
 bp_auth = Blueprint("auth", __name__)
+
+
+def _base_url():
+    """URL pública para armar el enlace de recuperación."""
+    configurada = (os.getenv("PUBLIC_BASE_URL") or "").strip()
+    if configurada:
+        return configurada.rstrip("/")
+    return request.url_root.rstrip("/")
+
+
+def _clave_intentos(dni):
+    ip = request.remote_addr or "desconocida"
+    return f"{ip}|{(dni or '').strip().lower()}"
 
 
 def _iniciar_sesion(usuario):
@@ -43,17 +64,37 @@ def login():
         return _destino_por_rol(usuario)
 
     if request.method == "GET":
-        return render_template("login.html", error=None, dni="")
+        return render_template(
+            "login.html",
+            error=None,
+            dni="",
+            recuperado=request.args.get("recuperado") == "1",
+        )
 
     dni = (request.form.get("dni") or "").strip()
     password = request.form.get("password") or ""
 
+    clave = _clave_intentos(dni)
+    if not limite_intentos.permitido(clave):
+        return render_template(
+            "login.html",
+            error=(
+                "Demasiados intentos fallidos. Espera unos minutos y "
+                "vuelve a intentarlo."
+            ),
+            dni=dni,
+        ), 429, {
+            "Retry-After": str(limite_intentos.BLOQUEO_SEGUNDOS),
+        }
+
     resultado = autenticar(dni, password)
     if not resultado["success"]:
+        limite_intentos.registrar_fallo(clave)
         return render_template(
             "login.html", error=resultado["mensaje"], dni=dni
         ), 401
 
+    limite_intentos.registrar_exito(clave)
     _iniciar_sesion(resultado["usuario"])
     return _destino_por_rol(resultado["usuario"])
 
@@ -98,6 +139,86 @@ def registro():
 
     _iniciar_sesion(resultado["usuario"])
     return _destino_por_rol(resultado["usuario"])
+
+
+@bp_auth.route("/recuperar", methods=["GET", "POST"])
+def recuperar():
+    usuario = usuario_actual()
+    if usuario:
+        return _destino_por_rol(usuario)
+
+    if request.method == "GET":
+        return render_template(
+            "recuperar.html",
+            dni="",
+            email="",
+            mensaje=None,
+            enlace_demo=None,
+            error=None,
+            ttl_minutos=ttl_minutos(),
+        )
+
+    dni = (request.form.get("dni") or "").strip()
+    email = (request.form.get("email") or "").strip()
+    resultado = solicitar_recuperacion(dni, email, _base_url())
+
+    return render_template(
+        "recuperar.html",
+        dni=dni,
+        email=email,
+        mensaje=resultado["mensaje"],
+        enlace_demo=resultado["enlace_demo"],
+        error=None,
+        ttl_minutos=ttl_minutos(),
+    )
+
+
+@bp_auth.route("/recuperar/<token>", methods=["GET", "POST"])
+def restablecer(token):
+    validacion = validar_token(token)
+    if not validacion["valido"]:
+        return render_template(
+            "restablecer.html",
+            token=token,
+            valido=False,
+            nombre=None,
+            error=None,
+        ), 400
+
+    if request.method == "GET":
+        return render_template(
+            "restablecer.html",
+            token=token,
+            valido=True,
+            nombre=validacion["nombre"],
+            error=None,
+        )
+
+    password = request.form.get("password") or ""
+    confirmacion = request.form.get("confirmacion") or ""
+
+    if password != confirmacion:
+        return render_template(
+            "restablecer.html",
+            token=token,
+            valido=True,
+            nombre=validacion["nombre"],
+            error="Las contraseñas no coinciden.",
+        ), 400
+
+    resultado = restablecer_password(token, password)
+    if not resultado["success"]:
+        return render_template(
+            "restablecer.html",
+            token=token,
+            valido=validar_token(token)["valido"],
+            nombre=None,
+            error=resultado["mensaje"],
+        ), 400
+
+    # Revoca la sesión local de este dispositivo tras el cambio.
+    session.clear()
+    return redirect(url_for("auth.login", recuperado=1))
 
 
 @bp_auth.route("/logout", methods=["POST"])

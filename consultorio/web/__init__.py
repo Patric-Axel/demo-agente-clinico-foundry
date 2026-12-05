@@ -79,6 +79,18 @@ def crear_app(config=None):
         respuesta.headers.setdefault(
             "Permissions-Policy", "geolocation=(), microphone=(), camera=()"
         )
+        if request.path.startswith(
+            (
+                "/login",
+                "/registro",
+                "/recuperar",
+                "/logout",
+                "/paciente",
+                "/recepcion",
+                "/api/",
+            )
+        ):
+            respuesta.headers.setdefault("Cache-Control", "no-store")
         respuesta.headers.setdefault(
             "Content-Security-Policy",
             "default-src 'self'; "

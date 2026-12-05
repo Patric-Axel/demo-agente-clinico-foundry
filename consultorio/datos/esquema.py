@@ -65,6 +65,24 @@ def _migrar_esquema(conexion):
         ON citas (paciente_id)
     """)
 
+    conexion.execute("""
+        CREATE TABLE IF NOT EXISTS recuperaciones_password (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            rol TEXT NOT NULL,
+            usuario_id INTEGER NOT NULL,
+            email TEXT NOT NULL,
+            token_hash TEXT NOT NULL UNIQUE,
+            creado_en TEXT NOT NULL,
+            expira_en TEXT NOT NULL,
+            usado_en TEXT
+        )
+    """)
+
+    conexion.execute("""
+        CREATE INDEX IF NOT EXISTS idx_recuperaciones_usuario
+        ON recuperaciones_password (rol, usuario_id)
+    """)
+
 
 def _sembrar_recepcionista(conexion):
     """Crea la cuenta de recepción solo si no existe todavía.

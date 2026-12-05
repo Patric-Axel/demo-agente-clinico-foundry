@@ -4,6 +4,7 @@ from pathlib import Path
 
 from consultorio.autenticacion.servicio import registrar_usuario
 from consultorio.datos import conexion
+from consultorio.seguridad import limite_intentos
 from consultorio.web import crear_app
 
 DNI_RECEPCIONISTA = "70000001"
@@ -15,6 +16,7 @@ class BaseWebTest(unittest.TestCase):
     """Base con Flask, SQLite temporal y cliente de pruebas."""
 
     def setUp(self):
+        limite_intentos.reiniciar()
         self._directorio = tempfile.TemporaryDirectory()
         conexion.DB_PATH = Path(self._directorio.name) / "prueba.db"
         self.app = crear_app({

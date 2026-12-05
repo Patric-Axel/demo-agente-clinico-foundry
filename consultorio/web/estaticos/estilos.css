@@ -413,6 +413,40 @@ button {
   border: 1px solid #efc7c3;
 }
 
+.alerta--exito {
+  color: #3f6642;
+  background: var(--exito-100);
+  border: 1px solid #c9ddc6;
+}
+
+.enlace-demo {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radio-md);
+  background: var(--terracota-50);
+  border: 1px dashed var(--terracota-400);
+  font-size: .82rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.enlace-demo p {
+  margin: 0 0 6px;
+}
+
+.enlace-demo p:last-child {
+  margin: 6px 0 0;
+}
+
+.enlace-demo a {
+  color: var(--terracota-700);
+  font-weight: 600;
+}
+
+.ayuda-campo--derecha {
+  text-align: right;
+}
+
 .ayuda-campo {
   margin-top: -6px;
   font-size: .78rem;
