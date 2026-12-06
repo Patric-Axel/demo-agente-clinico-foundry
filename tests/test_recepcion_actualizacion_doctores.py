@@ -2,6 +2,7 @@ import unittest
 from datetime import date, datetime, timedelta
 
 from base_recepcion import BaseRecepcionTest
+
 from consultorio.datos.conexion import obtener_conexion
 from consultorio.dominio.citas import (
     cancelar_cita,

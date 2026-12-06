@@ -69,7 +69,8 @@ def _slot_en_horario_doctor(doctor, fecha_dt, hora_dt):
     )
     slot = datetime.combine(fecha_dt, hora_dt)
 
-    if slot < inicio or slot + timedelta(minutes=DURACION_SESION_MINUTOS) > fin:
+    fin_sesion = slot + timedelta(minutes=DURACION_SESION_MINUTOS)
+    if slot < inicio or fin_sesion > fin:
         return (
             f"El doctor {doctor['nombre']} atiende de "
             f"{doctor['hora_inicio']} a {doctor['hora_fin']} y cada sesión "
@@ -130,14 +131,18 @@ def consultar_disponibilidad(doctor_id, fecha):
         return {"success": False, "mensaje": error}
 
     if fecha_dt < date.today():
-        return {"success": False, "mensaje": "No se puede consultar una fecha pasada."}
+        return {
+            "success": False,
+            "mensaje": "No se puede consultar una fecha pasada.",
+        }
 
     with obtener_conexion() as conexion:
         doctor = _obtener_doctor(conexion, doctor_id)
         if not doctor:
             return {"success": False, "mensaje": "Doctor no encontrado."}
 
-        # La restricción es global: ninguna cita activa puede repetir fecha y hora.
+        # La restricción es global: ninguna cita activa puede repetir
+        # fecha y hora.
         ocupadas = {
             fila["hora"]
             for fila in conexion.execute("""
@@ -181,7 +186,7 @@ def consultar_disponibilidad(doctor_id, fecha):
 
 
 def reservar_cita(paciente_id, doctor_id, fecha, hora):
-    """Crea una reserva temporal (5 minutos) a nombre del paciente autenticado."""
+    """Crea una reserva temporal (5 minutos) para el paciente autenticado."""
     liberar_reservas_expiradas()
 
     doctor_id, error = _entero(doctor_id, "doctor_id")
@@ -197,11 +202,17 @@ def reservar_cita(paciente_id, doctor_id, fecha, hora):
         return {"success": False, "mensaje": error}
 
     if fecha_dt < date.today():
-        return {"success": False, "mensaje": "No se pueden agendar citas en fechas pasadas."}
+        return {
+            "success": False,
+            "mensaje": "No se pueden agendar citas en fechas pasadas.",
+        }
 
     slot_dt = datetime.combine(fecha_dt, hora_dt)
     if slot_dt <= datetime.now():
-        return {"success": False, "mensaje": "Ese horario ya pasó. Elige otro."}
+        return {
+            "success": False,
+            "mensaje": "Ese horario ya pasó. Elige otro.",
+        }
 
     with obtener_conexion() as conexion:
         doctor = _obtener_doctor(conexion, doctor_id)
@@ -234,11 +245,17 @@ def reservar_cita(paciente_id, doctor_id, fecha, hora):
             if "UNIQUE" in str(error).upper():
                 return {
                     "success": False,
-                    "mensaje": "Ese horario ya fue reservado. Elige otro horario disponible.",
+                    "mensaje": (
+                        "Ese horario ya fue reservado. "
+                        "Elige otro horario disponible."
+                    ),
                 }
             return {
                 "success": False,
-                "mensaje": "No se pudo guardar la reserva. Verifica los datos del paciente.",
+                "mensaje": (
+                    "No se pudo guardar la reserva. Verifica los datos "
+                    "del paciente."
+                ),
             }
 
         cita_id = cursor.lastrowid
@@ -274,10 +291,16 @@ def confirmar_cita(paciente_id, cita_id):
         """, (cita_id, paciente_id)).fetchone()
 
         if not fila:
-            return {"success": False, "mensaje": "No existe una cita tuya con ese ID."}
+            return {
+                "success": False,
+                "mensaje": "No existe una cita tuya con ese ID.",
+            }
 
         if fila["estado"] == "confirmado":
-            return {"success": False, "mensaje": "La cita ya estaba confirmada."}
+            return {
+                "success": False,
+                "mensaje": "La cita ya estaba confirmada.",
+            }
         if fila["estado"] == "cancelado":
             return {"success": False, "mensaje": "La cita está cancelada."}
         if fila["estado"] == "expirado":
@@ -330,7 +353,10 @@ def cancelar_cita(paciente_id, cita_id):
         """, (cita_id, paciente_id)).fetchone()
 
         if not fila:
-            return {"success": False, "mensaje": "No existe una cita tuya con ese ID."}
+            return {
+                "success": False,
+                "mensaje": "No existe una cita tuya con ese ID.",
+            }
 
         if fila["estado"] == "cancelado":
             return {"success": False, "mensaje": "La cita ya está cancelada."}

@@ -83,3 +83,63 @@ Cada nueva tarea añade una sección numerada al final del archivo.
 - **Propuesta de la IA:** El escaneo encontró 178 pruebas en verde y cinco ajustes acotados: (1) bloquear 5 intentos de login fallidos por IP+DNI durante 15 minutos con respuesta `429` y `Retry-After`; (2) no devolver `Detalle:` con la excepción del agente, registrarla en el servidor y responder un mensaje genérico; (3) añadir `Cache-Control: no-store` a login, registro, recuperación, panel y APIs; (4) renderizar el TTL real de `RECUPERACION_TTL_MINUTOS` en la plantilla; (5) impedir que `RECUPERACION_MOSTRAR_ENLACE=1` muestre el enlace si hay `SMTP_HOST`. Añadir pruebas de cada punto y actualizar README, AGENTS.md y este registro.
 - **Mi decisión:** Aprobado y aplicado. Se creó `consultorio/seguridad/limite_intentos.py` (estado en memoria, reinicio en `tests/base_web.py`), se ajustaron `web/auth.py`, `web/paciente.py`, `web/__init__.py`, `notificaciones/correo.py`, `autenticacion/recuperacion.py` y `recuperar.html`, y se añadieron 4 pruebas. La suite completa quedó en **182 pruebas en verde**. Se documentó que el límite en memoria no se comparte entre workers y que en producción conviene Redis o `Flask-Limiter`.
 
+---
+
+## Tarea 9
+
+- **Fecha:** 2026-12-05
+- **Detalle de la tarea:** Corregir el bucle de herramientas del agente para que las rondas posteriores a la primera reenvíen `tools` e `instructions`, y validar argumentos que no sean un objeto JSON. Es la Fase 1 del plan aprobado.
+- **Prompt inicial:** «corrija el bucle del agente, añada pruebas y registre la Tarea 9. antes de implementar explicar el plan para implementar el paso a paso» · «aprobado».
+- **Propuesta de la IA:** `previous_response_id` no hereda `tools` ni `instructions`; cada petición debe incluirlos. Se extrajo `instrucciones`, se reenviaron `tools=TOOLS` e `instructions=instrucciones` en cada ronda y se añadió un error controlado cuando `json.loads` devuelve una lista o un escalar en lugar de un objeto.
+- **Mi decisión:** Aprobado y aplicado. Cambios en `consultorio/agente/cliente.py`; se mantienen el límite de 6 rondas y la actualización final de `ultima_respuesta_id`.
+
+---
+
+## Tarea 10
+
+- **Fecha:** 2026-12-05
+- **Detalle de la tarea:** Añadir pruebas del cliente del agente con un doble que simule varias rondas encadenadas, sin red ni Foundry. Es la Fase 2 del plan aprobado.
+- **Prompt inicial:** «aprobado» (Fase 2: pruebas con cliente falso).
+- **Propuesta de la IA:** Nuevo `tests/test_agente_cliente.py` con `ClienteFalso`, `RespuestaFalsa` y parches de `obtener_cliente`/`crear_funciones`. Casos: petición inicial, reutilización de hilo, dos rondas `consultar_disponibilidad` → `reservar_cita`, varias llamadas en una respuesta, JSON inválido, argumentos no-objeto, herramienta desconocida, excepción de herramienta y tope de 6 rondas.
+- **Mi decisión:** Aprobado y aplicado. Son 9 pruebas nuevas; verifican explícitamente que cada ronda conserva `tools` e `instructions` y que la conversación no depende de `FOUNDRY_*` ni de una BD real.
+
+---
+
+## Tarea 11
+
+- **Fecha:** 2026-12-05
+- **Detalle de la tarea:** Exigir `PUBLIC_BASE_URL` en producción y dejar de confiar en la cabecera `Host` para armar el enlace de recuperación. Es la Fase 3 del plan aprobado.
+- **Prompt inicial:** «aprobado» (Fase 3: exigir `PUBLIC_BASE_URL` en producción).
+- **Propuesta de la IA:** `ENVIRONMENT=production` hace fallar el arranque si falta `PUBLIC_BASE_URL`. En `web/auth.py`, `_base_url()` acepta el Host solo si es `localhost`, `127.0.0.1` o `::1`; en caso contrario registra el error y la ruta responde `503` con un mensaje genérico. Se añadieron 4 pruebas en `test_web_recuperacion.py` y 4 en el nuevo `test_web_configuracion.py`.
+- **Mi decisión:** Aprobado y aplicado. Se documentó `ENVIRONMENT` en `README.md`, `AGENTS.md` y `.env.example`.
+
+---
+
+## Tarea 12
+
+- **Fecha:** 2026-12-05
+- **Detalle de la tarea:** Incorporar lint, cobertura y CI: `pyproject.toml`, `requirements-dev.txt`, `ruff` y workflow de GitHub Actions. Es la Fase 4 del plan aprobado.
+- **Prompt inicial:** «aprobado» (Fase 4: CI, pyproject, linter y cobertura).
+- **Propuesta de la IA:** Ruff con 79 columnas y reglas `E,F,W,I,B,UP`; cobertura sobre `consultorio` con umbral 80 %; CI en Python 3.10 y 3.13 que ejecuta lint, suite y reporte. Corregir las 36 líneas largas, ordenar 11 bloques de imports y eliminar un import sin uso.
+- **Mi decisión:** Aprobado y aplicado. `python -m ruff check .` queda limpio; la cobertura medida es **85 %** y `.github/workflows/ci.yml` deja el umbral en 80 %.
+
+---
+
+## Tarea 13
+
+- **Fecha:** 2026-12-05
+- **Detalle de la tarea:** Actualizar la documentación con el nuevo flujo del agente, la exigencia de `PUBLIC_BASE_URL`, los comandos de lint/cobertura y el CI. Es la Fase 5 del plan aprobado.
+- **Prompt inicial:** «aprobado» (Fase 5: documentación).
+- **Propuesta de la IA:** Añadir `ENVIRONMENT` y la obligación de `PUBLIC_BASE_URL` en `README.md` y `.env.example`; documentar en `AGENTS.md` que cada ronda reenvía tools/instructions, que producción exige URL pública y los comandos `ruff`/`coverage`.
+- **Mi decisión:** Aprobado y aplicado. Queda documentado que el fallback al Host solo sirve para loopback y que el bucle del agente no debe perder `tools`/`instructions`.
+
+---
+
+## Tarea 14
+
+- **Fecha:** 2026-12-05
+- **Detalle de la tarea:** Verificación final de la rama `fix/agent-loop-calidad`: suite completa, lint y cobertura. Es la Fase 6 del plan aprobado.
+- **Prompt inicial:** «aprobado» (Fase 6: verificación final).
+- **Propuesta de la IA:** Ejecutar `python -m unittest discover -s tests -v`, `python -m ruff check .` y `python -m coverage report -m`; revisar el árbol de trabajo y dejar los cambios sin commitear para revisión.
+- **Mi decisión:** Aprobado y aplicado. Resultado: **199 pruebas en verde** (182 previas + 17 nuevas), ruff sin hallazgos y cobertura total del **85 %**. Los cambios quedan en la rama `fix/agent-loop-calidad`, sin commit, a la espera de revisión.
+

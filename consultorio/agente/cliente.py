@@ -44,7 +44,10 @@ def _ejecutar_herramienta(funciones, nombre, argumentos):
     funcion = funciones.get(nombre)
 
     if funcion is None:
-        return {"success": False, "mensaje": f"Herramienta desconocida: {nombre}"}
+        return {
+            "success": False,
+            "mensaje": f"Herramienta desconocida: {nombre}",
+        }
 
     try:
         return funcion(**argumentos)
@@ -72,13 +75,14 @@ class Conversacion:
     def preguntar(self, mensaje_usuario: str, paciente_id: int):
         cliente = obtener_cliente()
         funciones = crear_funciones(paciente_id)
+        instrucciones = (
+            SYSTEM_PROMPT
+            + f"\nFecha de hoy: {date.today().isoformat()}."
+        )
 
         parametros = {
             "model": MODEL,
-            "instructions": (
-                SYSTEM_PROMPT
-                + f"\nFecha de hoy: {date.today().isoformat()}."
-            ),
+            "instructions": instrucciones,
             "input": mensaje_usuario,
             "tools": TOOLS,
         }
@@ -114,9 +118,18 @@ class Conversacion:
                         "mensaje": "Argumentos inválidos para la herramienta.",
                     }
                 else:
-                    resultado = _ejecutar_herramienta(
-                        funciones, llamada.name, argumentos
-                    )
+                    if not isinstance(argumentos, dict):
+                        resultado = {
+                            "success": False,
+                            "mensaje": (
+                                "Los argumentos de la herramienta deben ser "
+                                "un objeto JSON."
+                            ),
+                        }
+                    else:
+                        resultado = _ejecutar_herramienta(
+                            funciones, llamada.name, argumentos
+                        )
 
                 salidas.append({
                     "type": "function_call_output",
@@ -124,8 +137,12 @@ class Conversacion:
                     "output": json.dumps(resultado, ensure_ascii=False),
                 })
 
+            # Las herramientas e instrucciones son parámetros por petición:
+            # hay que reenviarlos en cada ronda para poder encadenar tools.
             respuesta = cliente.responses.create(
                 model=MODEL,
+                instructions=instrucciones,
+                tools=TOOLS,
                 previous_response_id=respuesta.id,
                 input=salidas,
             )
@@ -139,7 +156,7 @@ _conversacion_consola = Conversacion()
 
 
 def reiniciar_conversacion():
-    """Reinicia el hilo de la consola (compatibilidad con la interfaz actual)."""
+    """Reinicia el hilo de la consola (compatibilidad con la interfaz)."""
     _conversacion_consola.reiniciar()
 
 

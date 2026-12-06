@@ -131,13 +131,17 @@ def cancelar_cita():
 
     ids_filtrados = {str(cita["cita_id"]) for cita in listado["citas"]}
     if cita_id not in ids_filtrados:
-        print("Error: la cita indicada no está entre los resultados filtrados.")
+        print(
+            "Error: la cita indicada no está entre los resultados "
+            "filtrados."
+        )
         return {
             "success": False,
             "mensaje": "La cita no está entre los resultados filtrados.",
         }
 
-    if not _confirmado(input(f"¿Confirma cancelar la cita {cita_id}? (s/n): ")):
+    pregunta = f"¿Confirma cancelar la cita {cita_id}? (s/n): "
+    if not _confirmado(input(pregunta)):
         print("Operación cancelada: la cita no se canceló.")
         return {
             "success": False,

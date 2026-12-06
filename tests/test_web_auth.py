@@ -6,6 +6,7 @@ from base_web import (
     PASSWORD_RECEPCIONISTA,
     BaseWebTest,
 )
+
 from consultorio.autenticacion.servicio import registrar_usuario
 
 

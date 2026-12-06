@@ -4,7 +4,6 @@ from datetime import datetime
 from consultorio.datos.conexion import DB_PATH, obtener_conexion
 from consultorio.seguridad.passwords import generar_salt, hash_password
 
-
 # Credenciales de demostración. Cambiar en un entorno real.
 RECEPCIONISTA_INICIAL = {
     "dni": "70000001",
@@ -30,7 +29,8 @@ DOCTORES_INICIALES = [
 
 
 def _columnas(conexion, tabla):
-    return {fila["name"] for fila in conexion.execute(f"PRAGMA table_info({tabla})")}
+    filas = conexion.execute(f"PRAGMA table_info({tabla})")
+    return {fila["name"] for fila in filas}
 
 
 def _asegurar_columna(conexion, tabla, nombre, definicion):
@@ -40,12 +40,23 @@ def _asegurar_columna(conexion, tabla, nombre, definicion):
 
 def _migrar_esquema(conexion):
     """Añade columnas nuevas a bases creadas por versiones anteriores."""
-    _asegurar_columna(conexion, "pacientes", "password_hash", "password_hash TEXT")
-    _asegurar_columna(conexion, "pacientes", "password_salt", "password_salt TEXT")
+    _asegurar_columna(
+        conexion, "pacientes", "password_hash", "password_hash TEXT"
+    )
+    _asegurar_columna(
+        conexion, "pacientes", "password_salt", "password_salt TEXT"
+    )
     _asegurar_columna(conexion, "pacientes", "creado_en", "creado_en TEXT")
 
-    _asegurar_columna(conexion, "citas", "estado", "estado TEXT NOT NULL DEFAULT 'confirmado'")
-    _asegurar_columna(conexion, "citas", "reserva_expira_en", "reserva_expira_en TEXT")
+    _asegurar_columna(
+        conexion,
+        "citas",
+        "estado",
+        "estado TEXT NOT NULL DEFAULT 'confirmado'",
+    )
+    _asegurar_columna(
+        conexion, "citas", "reserva_expira_en", "reserva_expira_en TEXT"
+    )
     _asegurar_columna(conexion, "citas", "creado_en", "creado_en TEXT")
 
     try:

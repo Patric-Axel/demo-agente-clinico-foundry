@@ -282,7 +282,11 @@ class AutenticacionTest(BasePrueba):
 
     def test_no_permite_dni_duplicado(self):
         resultado = registrar_usuario(
-            "11111111", "Otro Nombre", "999999999", "otro@example.com", PASSWORD
+            "11111111",
+            "Otro Nombre",
+            "999999999",
+            "otro@example.com",
+            PASSWORD,
         )
         self.assertFalse(resultado["success"])
 
@@ -295,7 +299,8 @@ class AutenticacionTest(BasePrueba):
     def test_password_no_se_guarda_en_claro(self):
         with obtener_conexion() as conexion:
             fila = conexion.execute(
-                "SELECT password_hash, password_salt FROM pacientes WHERE dni = ?",
+                "SELECT password_hash, password_salt FROM pacientes "
+                "WHERE dni = ?",
                 ("11111111",),
             ).fetchone()
 
@@ -305,7 +310,11 @@ class AutenticacionTest(BasePrueba):
 
     def test_valida_password_corta(self):
         resultado = registrar_usuario(
-            "44444444", "Otro Nombre", "999999999", "corto@example.com", "corta"
+            "44444444",
+            "Otro Nombre",
+            "999999999",
+            "corto@example.com",
+            "corta",
         )
         self.assertFalse(resultado["success"])
 

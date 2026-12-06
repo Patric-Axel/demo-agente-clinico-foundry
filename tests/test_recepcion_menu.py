@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from unittest.mock import patch
 
 from base_recepcion import BaseRecepcionTest
+
 from consultorio.dominio.citas import (
     confirmar_cita,
     listar_doctores,

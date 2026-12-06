@@ -58,7 +58,9 @@ def requiere_rol(rol):
                 if _es_api():
                     return jsonify({
                         "success": False,
-                        "mensaje": "Tu sesión expiró. Vuelve a iniciar sesión.",
+                        "mensaje": (
+                            "Tu sesión expiró. Vuelve a iniciar sesión."
+                        ),
                     }), 401
                 return redirect(url_for("auth.login"))
 

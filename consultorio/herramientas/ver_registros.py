@@ -24,7 +24,8 @@ def main():
                     f"Nombre: {paciente['nombre']} | "
                     f"Teléfono: {paciente['telefono']} | "
                     f"Email: {paciente['email']} | "
-                    f"Cuenta: {'activa' if paciente['password_hash'] else 'sin contraseña'}"
+                    f"Cuenta: "
+                    f"{'activa' if paciente['password_hash'] else 'sin clave'}"
                 )
 
         print("\n" + "=" * 50)

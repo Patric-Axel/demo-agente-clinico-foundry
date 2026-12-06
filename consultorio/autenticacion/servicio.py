@@ -36,7 +36,10 @@ def _validar_registro(dni, nombre, telefono, email, password):
     if not RE_EMAIL.fullmatch(email):
         return "El email no es válido."
     if len(password) < LONGITUD_MINIMA_PASSWORD:
-        return f"La contraseña debe tener al menos {LONGITUD_MINIMA_PASSWORD} caracteres."
+        return (
+            "La contraseña debe tener al menos "
+            f"{LONGITUD_MINIMA_PASSWORD} caracteres."
+        )
     return None
 
 
@@ -69,21 +72,30 @@ def registrar_usuario(dni, nombre, telefono, email, password):
         ).fetchone()
 
         if existente and existente["password_hash"]:
-            return {"success": False, "mensaje": "Ya existe una cuenta con ese DNI."}
+            return {
+                "success": False,
+                "mensaje": "Ya existe una cuenta con ese DNI.",
+            }
 
         email_ocupado = conexion.execute(
             "SELECT id FROM pacientes WHERE email = ? AND dni <> ?",
             (email, dni),
         ).fetchone()
         if email_ocupado:
-            return {"success": False, "mensaje": "Ese email ya está registrado."}
+            return {
+                "success": False,
+                "mensaje": "Ese email ya está registrado.",
+            }
 
         email_recepcionista = conexion.execute(
             "SELECT id FROM recepcionistas WHERE email = ?",
             (email,),
         ).fetchone()
         if email_recepcionista:
-            return {"success": False, "mensaje": "Ese email ya está registrado."}
+            return {
+                "success": False,
+                "mensaje": "Ese email ya está registrado.",
+            }
 
         salt = generar_salt()
         password_hash = hash_password(password, salt)
@@ -109,7 +121,8 @@ def registrar_usuario(dni, nombre, telefono, email, password):
         else:
             cursor = conexion.execute("""
                 INSERT INTO pacientes
-                    (dni, nombre, telefono, email, password_hash, password_salt, creado_en)
+                    (dni, nombre, telefono, email, password_hash,
+                     password_salt, creado_en)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
             """, (
                 dni,

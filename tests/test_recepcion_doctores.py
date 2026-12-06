@@ -2,6 +2,7 @@ import unittest
 from datetime import date, timedelta
 
 from base_recepcion import BaseRecepcionTest
+
 from consultorio.dominio.citas import consultar_disponibilidad, listar_doctores
 from consultorio.dominio.recepcion import registrar_doctor
 

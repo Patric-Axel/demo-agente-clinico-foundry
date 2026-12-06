@@ -1,7 +1,16 @@
 import os
 import secrets
+from urllib.parse import urlsplit
 
-from flask import Blueprint, redirect, render_template, request, session, url_for
+from flask import (
+    Blueprint,
+    current_app,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 
 from consultorio.autenticacion.recuperacion import (
     restablecer_password,
@@ -16,12 +25,30 @@ from consultorio.web.sesion import usuario_actual
 bp_auth = Blueprint("auth", __name__)
 
 
+def _host_es_local(host):
+    """Comprueba si el host de la petición es de desarrollo local."""
+    nombre = (urlsplit(f"//{host or ''}").hostname or "").strip().lower()
+    return nombre in ("localhost", "127.0.0.1", "::1")
+
+
 def _base_url():
-    """URL pública para armar el enlace de recuperación."""
+    """URL pública para armar el enlace de recuperación.
+
+    En desarrollo local se acepta el Host de la petición; en cualquier otro
+    caso se exige ``PUBLIC_BASE_URL`` para no confiar en la cabecera Host.
+    """
     configurada = (os.getenv("PUBLIC_BASE_URL") or "").strip()
     if configurada:
         return configurada.rstrip("/")
-    return request.url_root.rstrip("/")
+    if _host_es_local(request.host):
+        return request.url_root.rstrip("/")
+
+    current_app.logger.error(
+        "PUBLIC_BASE_URL no está definida; se rechazó el enlace de "
+        "recuperación para el host %s",
+        request.host,
+    )
+    raise RuntimeError("PUBLIC_BASE_URL no está definida.")
 
 
 def _clave_intentos(dni):
@@ -160,7 +187,24 @@ def recuperar():
 
     dni = (request.form.get("dni") or "").strip()
     email = (request.form.get("email") or "").strip()
-    resultado = solicitar_recuperacion(dni, email, _base_url())
+
+    try:
+        base_url = _base_url()
+    except RuntimeError:
+        return render_template(
+            "recuperar.html",
+            dni=dni,
+            email=email,
+            mensaje=None,
+            enlace_demo=None,
+            error=(
+                "La recuperación por correo no está disponible en este "
+                "momento. Contacta a recepción."
+            ),
+            ttl_minutos=ttl_minutos(),
+        ), 503
+
+    resultado = solicitar_recuperacion(dni, email, base_url)
 
     return render_template(
         "recuperar.html",

@@ -44,6 +44,7 @@ Variables de la web:
 | Variable          | Uso                                                        |
 |-------------------|------------------------------------------------------------|
 | `SECRET_KEY`      | Firma las sesiones de Flask. Obligatoria en producción.    |
+| `ENVIRONMENT`     | `production` exige `PUBLIC_BASE_URL` al arrancar.          |
 | `DB_PATH`         | Ubicación de SQLite. Por defecto `consultorio.db`.         |
 | `SQLITE_JOURNAL`  | `wal` (por defecto) o `delete` si el disco no soporta WAL. |
 | `HTTPS`           | `1` para marcar la cookie de sesión como `Secure`.         |
@@ -53,7 +54,7 @@ Variables de correo y recuperación:
 
 | Variable                       | Uso                                                          |
 |--------------------------------|--------------------------------------------------------------|
-| `PUBLIC_BASE_URL`              | URL pública para los enlaces de recuperación.                |
+| `PUBLIC_BASE_URL`              | URL pública de los enlaces. Obligatoria en producción.      |
 | `SMTP_HOST`                    | Servidor SMTP. Sin él se activa el modo demo.                |
 | `SMTP_PORT`                    | Puerto SMTP (587 por defecto).                               |
 | `SMTP_USER`                    | Usuario SMTP (opcional si el servidor no pide login).        |
@@ -76,6 +77,10 @@ python web.py
 
 `.env` y `.env.example` son solo referencia (sintaxis `export` de bash): la
 aplicación **no** los carga automáticamente.
+
+Con `ENVIRONMENT=production` la app no arranca si falta `PUBLIC_BASE_URL`. En
+desarrollo local se acepta el host de la petición solo si es `localhost`,
+`127.0.0.1` o `::1`; nunca se confía en un `Host` público.
 
 ## Ejecutar
 
@@ -280,16 +285,26 @@ saliente. En producción usa un proveedor con API (por ejemplo, Azure
 Communication Services Email): el punto de integración es
 `consultorio/notificaciones/correo.py` (`enviar_correo`).
 
-## Pruebas
+## Pruebas y calidad
 
 ```bash
 python -m unittest discover -s tests -v
+python -m ruff check .
+python -m coverage run --source=consultorio -m unittest discover -s tests
+python -m coverage report -m
 ```
+
+Instala las herramientas de desarrollo con
+`python -m pip install -r requirements-dev.txt`.
 
 Las pruebas usan una base SQLite temporal y no llaman a Foundry. Cubren reglas
 de citas, autenticación, recuperación de contraseña, servicios de recepción,
-menú de consola y las rutas web (login, roles, chat mockeado, filtros,
-cancelación y doctores).
+menú de consola, rutas web (login, roles, chat mockeado, filtros, cancelación y
+doctores) y el bucle de herramientas del agente con un cliente falso: se
+verifica que cada ronda reenvía `tools` e `instructions` sin salir a la red.
+
+El workflow `.github/workflows/ci.yml` ejecuta lint, pruebas y cobertura (mínimo
+80 %) en Python 3.10 y 3.13.
 
 ## Notas
 

@@ -1,6 +1,7 @@
 import unittest
 
 from base_recepcion import BaseRecepcionTest
+
 from consultorio.dominio.recepcion import listar_pacientes
 
 

@@ -96,7 +96,9 @@ def _enviar_smtp(destinatario, asunto, texto):
                 servidor.login(usuario, clave)
             servidor.send_message(mensaje)
     else:
-        with smtplib.SMTP(host, puerto, timeout=TIEMPO_ESPERA_SMTP) as servidor:
+        with smtplib.SMTP(
+            host, puerto, timeout=TIEMPO_ESPERA_SMTP
+        ) as servidor:
             if usar_starttls:
                 servidor.starttls()
             if usuario:

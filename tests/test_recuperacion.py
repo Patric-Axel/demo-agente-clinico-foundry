@@ -165,7 +165,12 @@ class RecuperacionServicioTest(unittest.TestCase):
             base.execute(
                 "INSERT INTO pacientes (dni, nombre, telefono, email) "
                 "VALUES (?, ?, ?, ?)",
-                ("22222222", "Demo Sin Clave", "222222222", "demo@example.com"),
+                (
+                    "22222222",
+                    "Demo Sin Clave",
+                    "222222222",
+                    "demo@example.com",
+                ),
             )
 
         resultado = self._solicitar(
@@ -316,7 +321,9 @@ class RecuperacionServicioTest(unittest.TestCase):
     def test_token_vacio_o_inexistente_no_sirve(self):
         self.assertFalse(validar_token("")["valido"])
         self.assertFalse(validar_token("no-existe")["valido"])
-        self.assertFalse(restablecer_password("", "nueva-clave-123")["success"])
+        self.assertFalse(
+            restablecer_password("", "nueva-clave-123")["success"]
+        )
         self.assertFalse(
             restablecer_password("no-existe", "nueva-clave-123")["success"]
         )

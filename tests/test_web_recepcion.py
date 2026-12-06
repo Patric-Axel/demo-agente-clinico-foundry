@@ -7,6 +7,7 @@ from base_web import (
     PASSWORD_RECEPCIONISTA,
     BaseWebTest,
 )
+
 from consultorio.dominio.citas import confirmar_cita, reservar_cita
 
 

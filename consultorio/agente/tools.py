@@ -66,7 +66,10 @@ TOOLS = [
                 },
                 "hora": {
                     "type": "string",
-                    "description": "Hora exacta en formato HH:MM tomada de consultar_disponibilidad.",
+                    "description": (
+                        "Hora exacta en formato HH:MM tomada de "
+                        "consultar_disponibilidad."
+                    ),
                 },
             },
             "required": ["doctor_id", "fecha", "hora"],
@@ -113,7 +116,9 @@ TOOLS = [
     {
         "type": "function",
         "name": "mis_citas",
-        "description": "Lista las citas del paciente autenticado con su estado.",
+        "description": (
+            "Lista las citas del paciente autenticado con su estado."
+        ),
         "parameters": {
             "type": "object",
             "properties": {},
@@ -123,7 +128,9 @@ TOOLS = [
     {
         "type": "function",
         "name": "mis_datos",
-        "description": "Devuelve los datos de contacto del paciente autenticado.",
+        "description": (
+            "Devuelve los datos de contacto del paciente autenticado."
+        ),
         "parameters": {
             "type": "object",
             "properties": {},

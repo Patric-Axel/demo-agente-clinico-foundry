@@ -1,10 +1,16 @@
 import os
 import secrets
 
-from flask import Flask, jsonify, render_template, request, session
+from flask import Flask, jsonify, render_template, request
 
 from consultorio.datos.esquema import inicializar_base_datos
 from consultorio.web.sesion import csrf_token, csrf_valido, usuario_actual
+
+
+def _es_produccion():
+    """Indica si el despliegue se declara como producción."""
+    entorno = (os.getenv("ENVIRONMENT") or "").strip().lower()
+    return entorno in ("production", "prod")
 
 
 def crear_app(config=None):
@@ -17,7 +23,8 @@ def crear_app(config=None):
     )
 
     secreto = os.getenv("SECRET_KEY")
-    if not secreto:
+    secreto_efimero = not secreto
+    if secreto_efimero:
         secreto = secrets.token_hex(32)
 
     app.config.update(
@@ -33,7 +40,23 @@ def crear_app(config=None):
     if config:
         app.config.update(config)
 
-    if not os.getenv("SECRET_KEY") and not app.config.get("TESTING"):
+    # En producción el enlace de recuperación no puede depender del Host de
+    # la petición: se exige una URL pública configurada.
+    if (
+        _es_produccion()
+        and not app.config.get("TESTING")
+        and not (os.getenv("PUBLIC_BASE_URL") or "").strip()
+    ):
+        raise RuntimeError(
+            "ENVIRONMENT=production requiere PUBLIC_BASE_URL para generar "
+            "los enlaces de recuperación de contraseña."
+        )
+
+    if (
+        secreto_efimero
+        and not app.config.get("TESTING")
+        and app.config.get("SECRET_KEY") == secreto
+    ):
         print(
             "Advertencia: no se definió SECRET_KEY. Las sesiones se "
             "invalidarán al reiniciar el servidor."

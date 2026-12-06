@@ -1,14 +1,15 @@
 import unittest
 
-from consultorio.autenticacion.servicio import autenticar, registrar_usuario
-from consultorio.datos.conexion import obtener_conexion
-from consultorio.datos.esquema import inicializar_base_datos
 from base_recepcion import (
     DNI_RECEPCIONISTA,
     PASSWORD_PACIENTE,
     PASSWORD_RECEPCIONISTA,
     BaseRecepcionTest,
 )
+
+from consultorio.autenticacion.servicio import autenticar, registrar_usuario
+from consultorio.datos.conexion import obtener_conexion
+from consultorio.datos.esquema import inicializar_base_datos
 
 
 class LoginRecepcionistaTest(BaseRecepcionTest):

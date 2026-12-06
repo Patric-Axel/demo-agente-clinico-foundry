@@ -14,10 +14,14 @@ Todo el código, el SQL, los prompts y los textos de usuario están en español;
 - `pip install -r requirements.txt` — dependencias (`Flask`, `openai`; `gunicorn` solo en Linux).
 - `python -m consultorio.datos.esquema` — crea/migra las tablas, siembra los 10 doctores y la cuenta de recepción.
 - `python -m consultorio.herramientas.ver_registros` — volcado local de pacientes, recepcionistas y citas; solo para depuración.
-- `python -m unittest discover -s tests -v` — suite de reglas de citas, autenticación, servicios de recepción, menú administrativo y rutas web con SQLite temporal; no llama a Foundry.
+- `python -m unittest discover -s tests -v` — suite de reglas de citas, autenticación, servicios de recepción, menú administrativo, rutas web y bucle del agente con cliente falso; SQLite temporal y sin llamadas a Foundry.
+- `python -m ruff check .` — lint (configuración en `pyproject.toml`, 79 columnas).
+- `python -m coverage run --source=consultorio -m unittest discover -s tests && python -m coverage report -m` — cobertura local (mínimo 80 % en CI).
+- `pip install -r requirements-dev.txt` — añade `ruff` y `coverage` a las dependencias de producción.
 
 ## Entorno
 - Variables usadas: `FOUNDRY_ACCOUNT`, `FOUNDRY_MODEL`, `API_KEY_FOUNDRY`. El endpoint se construye como `https://{FOUNDRY_ACCOUNT}.services.ai.azure.com/openai/v1`.
+- `ENVIRONMENT=production` obliga a definir `PUBLIC_BASE_URL`; sin ella la app no arranca. En desarrollo, `_base_url()` solo acepta el Host de la petición si es `localhost`, `127.0.0.1` o `::1`.
 - Recuperación de contraseña: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_STARTTLS`, `SMTP_SSL`, `PUBLIC_BASE_URL`, `RECUPERACION_TTL_MINUTOS` y `RECUPERACION_MOSTRAR_ENLACE`. Sin `SMTP_HOST` el correo se imprime en consola (modo demo).
 - `.env` y `.env.example` usan sintaxis `export` (bash) y **no se cargan automáticamente** (no hay `load_dotenv`). Hay que exportarlas en la shell, o usar `$env:NOMBRE="..."` en PowerShell.
 - El cliente OpenAI es perezoso: sin variables de entorno el login funciona (consola y web), pero el chat falla con un mensaje claro.
@@ -37,7 +41,7 @@ Todo el código, el SQL, los prompts y los textos de usuario están en español;
 - `consultorio/dominio/citas.py`: reglas de negocio del paciente. `RESERVA_TTL_MINUTOS = 5`, `HORAS_VALIDAS` 08:00–17:00, sesiones de 45 min y restricción global de horario.
 - `consultorio/dominio/recepcion.py`: servicios administrativos: listar pacientes/citas, cancelar cualquier cita confirmada, registrar y actualizar doctores.
 - `consultorio/agente/tools.py`: `TOOLS` en formato Responses API (campos planos `type`/`name`/`parameters`) y `crear_funciones(paciente_id)`, que cierra el `paciente_id` en las lambdas.
-- `consultorio/agente/cliente.py`: cliente Foundry, clase `Conversacion` (un `previous_response_id` por usuario/sesión) y bucle de hasta 6 rondas de herramientas. Las funciones `preguntar_agente()`/`reiniciar_conversacion()` se mantienen como envoltorio del hilo global de la consola.
+- `consultorio/agente/cliente.py`: cliente Foundry, clase `Conversacion` (un `previous_response_id` por usuario/sesión) y bucle de hasta 6 rondas de herramientas. Cada ronda reenvía `tools` e `instructions`, porque son parámetros por petición. Las funciones `preguntar_agente()`/`reiniciar_conversacion()` se mantienen como envoltorio del hilo global de la consola.
 - `consultorio/agente/prompts.py`: instrucciones de Alicia.
 - `consultorio/interfaz/login.py`: login/registro por consola.
 - `consultorio/interfaz/chat.py`: sesión de chat del paciente.
@@ -63,6 +67,8 @@ Todo el código, el SQL, los prompts y los textos de usuario están en español;
 - El enlace de recuperación solo se muestra en pantalla en modo demo; con `SMTP_HOST` configurado nunca se expone, aunque `RECUPERACION_MOSTRAR_ENLACE=1`.
 - El login bloquea 5 intentos fallidos por IP+DNI durante 15 minutos y responde `429` con `Retry-After`. No apliques el bloqueo a los logins correctos.
 - Los errores internos del agente se registran en el servidor con `current_app.logger.exception`; al usuario solo se le devuelve un mensaje genérico, sin `Detalle:` ni excepciones.
+- El bucle del agente reenvía `tools` e `instructions` en **cada** ronda: `previous_response_id` no los hereda. No los quites de las llamadas de seguimiento.
+- Con `ENVIRONMENT=production` la app exige `PUBLIC_BASE_URL` al arrancar; `_base_url()` nunca confía en un Host que no sea loopback. No reintroduzcas el fallback a `request.url_root` para hosts públicos.
 - Las respuestas de `/login`, `/registro`, `/recuperar`, `/logout`, `/paciente`, `/recepcion` y `/api/` llevan `Cache-Control: no-store`.
 - Al restablecer la contraseña se limpia la sesión del dispositivo actual (`session.clear()`); no se revocan sesiones de otros dispositivos.
 - La conversación del agente es por sesión: guarda `conv_respuesta_id` en la sesión y bórralo al iniciar sesión, cerrar sesión o pulsar reiniciar.

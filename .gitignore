@@ -7,3 +7,6 @@ consultorio.db
 consultorio.db-wal
 consultorio.db-shm
 .pytest_cache/
+.coverage
+.ruff_cache/
+htmlcov/

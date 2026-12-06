@@ -8,7 +8,9 @@ from base_web import (
     PASSWORD_PACIENTE,
     BaseWebTest,
 )
+
 from consultorio.autenticacion.recuperacion import MENSAJE_GENERICO
+from consultorio.web.auth import _base_url
 
 DNI_PACIENTE = "11111111"
 EMAIL_PACIENTE = "ana@example.com"
@@ -105,6 +107,42 @@ class RecuperacionWebTest(BaseWebTest):
         self.assertEqual(respuesta.status_code, 200)
         self.assertIn(MENSAJE_GENERICO, html)
         self.assertNotIn("Modo demo", html)
+        self.assertNotIn("/recuperar/", html)
+
+    def test_public_base_url_tiene_prioridad_sobre_el_host(self):
+        with patch.dict(
+            os.environ, {"PUBLIC_BASE_URL": "https://consultorio.pe/"}
+        ):
+            with self.app.test_request_context(
+                "/recuperar", base_url="https://sitio-no-confiable.example"
+            ):
+                self.assertEqual(_base_url(), "https://consultorio.pe")
+
+    def test_host_publico_sin_public_base_url_falla(self):
+        with patch.dict(os.environ, {"PUBLIC_BASE_URL": ""}):
+            with self.app.test_request_context(
+                "/recuperar", base_url="https://sitio-no-confiable.example"
+            ):
+                with self.assertRaises(RuntimeError):
+                    _base_url()
+
+    def test_host_local_sin_public_base_url_usa_url_root(self):
+        with patch.dict(os.environ, {"PUBLIC_BASE_URL": ""}):
+            with self.app.test_request_context(
+                "/recuperar", base_url="http://127.0.0.1:5000"
+            ):
+                self.assertEqual(_base_url(), "http://127.0.0.1:5000")
+
+    def test_solicitud_sin_url_publica_responde_error_controlado(self):
+        with patch(
+            "consultorio.web.auth._base_url",
+            side_effect=RuntimeError("sin URL pública"),
+        ):
+            respuesta = self._solicitar()
+
+        html = respuesta.get_data(as_text=True)
+        self.assertEqual(respuesta.status_code, 503)
+        self.assertIn("Contacta a recepción", html)
         self.assertNotIn("/recuperar/", html)
 
     def test_usuario_logueado_es_redirigido_de_recuperar(self):
