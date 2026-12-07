@@ -153,3 +153,135 @@ Cada nueva tarea añade una sección numerada al final del archivo.
 - **Prompt inicial:** «realizar el plan aprobado y pedir mi revision y autorización para continuar al siguiente recurso.»
 - **Propuesta de la IA:** Rama `feature/azure-demo`. Añadir `Dockerfile` (`python:3.12-slim`, puerto 8000, gunicorn `--workers 1 --threads 8`) y `.dockerignore`. En `correo.py`, enviar por **ACS → SMTP → modo demo** con importación perezosa del SDK. Crear `consultorio/agente/conocimiento.py` (`buscar_conocimiento` sobre AI Search, con filtro `es_publico eq true` y errores controlados), registrar la tool y ampliar el prompt. Añadir `/health` con `SELECT 1`. Actualizar dependencias, `.env.example`, `README.md` y `AGENTS.md`. Nuevas pruebas: `test_web_salud.py`, `test_agente_conocimiento.py`, casos ACS en `test_correo.py` y `tests/base_entorno.py` para aislar el modo demo.
 - **Mi decisión:** Aprobado y aplicado. `ruff` limpio y **216 pruebas en verde** con cobertura del **85 %**. Los recursos de Azure se crean en las siguientes etapas, pidiendo revisión y autorización antes de cada uno.
+
+---
+
+## Tarea 16
+
+- **Fecha:** 2026-12-06
+- **Detalle de la tarea:** Crear los recursos de Azure del plan aprobado, pidiendo autorización por bloque, y dejar registro en este archivo de **cada recurso creado, cada aprobación y cada cambio** respecto al plan.
+- **Prompt inicial:** «aprobado y cada recurso registro de recurso y/o aprobacion o cambio incluirlo en @logs-ia.md».
+- **Propuesta de la IA:** Mantener el archivo de bitácora al día con una ficha por recurso (comando, SKU, región, resultado, verificación y coste) y anotar cualquier desviación antes de continuar con el siguiente bloque.
+- **Mi decisión:** Aprobado. Se registran a continuación la autorización del Bloque 1, su resultado y el del Bloque 2.
+
+---
+
+### Bitácora de recursos
+
+#### R1 · Registro del proveedor `Microsoft.Communication`
+
+- **Aprobación:** Bloque 1 autorizado («aprobado»).
+- **Comando:** `az provider register -n Microsoft.Communication --wait`.
+- **Resultado:** `Registered` (antes `NotRegistered`).
+- **Verificación:** `az provider show -n Microsoft.Communication --query registrationState` → `Registered`.
+- **Cambios:** ninguno.
+
+#### R2 · Azure Container Registry
+
+- **Aprobación:** Bloque 1.
+- **Comando:** `az acr create -n acrclinica179622153931331 -g rg-clinica-labs-179622153931331 --sku Basic --admin-enabled true`.
+- **Resultado:** `Succeeded`; login `acrclinica179622153931331.azurecr.io`; admin habilitado.
+- **Verificación:** MCP `acr_registry_list` devuelve el registro en eastus2 con SKU Basic.
+- **Coste:** ~US$ 5/mes.
+- **Cambios:** ninguno.
+
+#### R3 · Plan de App Service
+
+- **Aprobación:** Bloque 1.
+- **Comando:** `az appservice plan create -n clinica-plan-179622153931331 -g rg-clinica-labs-179622153931331 --is-linux --sku B1 --location eastus2`.
+- **Resultado:** `Succeeded`; B1, Linux, eastus2, 1 worker.
+- **Verificación:** MCP `group_resource_list` muestra `Microsoft.Web/serverFarms`.
+- **Coste:** ~US$ 13/mes.
+- **Cambios:** ninguno.
+
+#### R4 · Cuenta de Storage y contenedor `documentos`
+
+- **Aprobación:** Bloque 2 autorizado («aprobado»).
+- **Comandos:** `az storage account create -n stclinica179622153931331 ... --allow-blob-public-access false --https-only true` y `az storage container create -n documentos --account-name stclinica179622153931331`.
+- **Resultado:** `Succeeded`; Standard_LRS, StorageV2, TLS 1.2, blob público deshabilitado y HTTPS obligatorio. Contenedor `documentos` creado, sin acceso público.
+- **Verificación:** `az storage container list` devuelve `documentos` con `publicAccess` nulo (privado).
+- **Coste:** < US$ 1/mes.
+- **Cambios:** ninguno.
+
+#### R5 · Azure AI Search (Free)
+
+- **Aprobación:** Bloque 2.
+- **Comando:** `az search service create -n clinica-search-179622153931331 -g rg-clinica-labs-179622153931331 -l eastus2 --sku free`.
+- **Resultado:** **Cambio de región.** eastus2 devolvió dos veces `InsufficientResourcesAvailable` («out of the resources required to provision new services»). Se creó en **East US** con el mismo nombre, SKU Free y endpoint `https://clinica-search-179622153931331.search.windows.net`.
+- **Verificación:** `az search service create` devuelve `Succeeded` y el endpoint esperado.
+- **Coste:** US$ 0 (Free: 50 MB, 3 índices, sin semantic ranker ni SLA).
+- **Cambios:** región `eastus2` → `eastus`. El resto del plan no se ve afectado porque la app consume el servicio por HTTPS. Si en el futuro hay capacidad en eastus2, se puede recrear y reindexar.
+
+#### R6 · Deployment de embeddings
+
+- **Aprobación:** Bloque 2.
+- **Comandos previos:** `az cognitiveservices account list-models` → `text-embedding-3-small`, formato OpenAI, versión `1`, SKUs Standard/GlobalStandard/DataZoneStandard.
+- **Comando:** `az cognitiveservices account deployment create ... --model-version 1 --sku-name GlobalStandard --sku-capacity 50`.
+- **Resultado:** `Succeeded`; GlobalStandard, capacidad 50, estado `Succeeded`.
+- **Verificación:** MCP `foundry model_deployment_get` devuelve `kind: ADM`, `provisioningState: Succeeded`, `embeddings: true`, `embeddingsMaxInputs: 2048`, 50 req/10 s y 50 000 tokens/min.
+- **Coste:** por token (centavos para el demo).
+- **Cambios:** SKU `Standard` → `GlobalStandard`, coherente con el deployment de chat ya existente y sin restricción regional.
+
+#### R7 · Azure Communication Services
+
+- **Aprobación:** Bloque 3 autorizado («autorizado»).
+- **Cambio previo:** se instaló la extensión `communication` de la CLI (1.14.0); el comando `az communication` no venía en la instalación base.
+- **Comando:** `az communication create -n clinica-acs-179622153931331 -g rg-clinica-labs-179622153931331 --location global --data-location unitedstates`.
+- **Resultado:** `Succeeded`; host `clinica-acs-179622153931331.unitedstates.communication.azure.com`.
+- **Verificación:** `az communication show` devuelve `Succeeded` y el dominio enlazado.
+- **Coste:** US$ 0 (sin número de teléfono).
+
+#### R8 · Email Service y dominio gestionado
+
+- **Aprobación:** Bloque 3.
+- **Comandos:** `az communication email create ... --data-location unitedstates` y `az communication email domain create -n AzureManagedDomain ... --domain-management AzureManaged`.
+- **Resultado:** `Succeeded`; dominio `c01f66c3-91aa-40a1-83ff-39ee06be85a6.azurecomm.net`; DKIM, DKIM2, DMARC, SPF y Domain en `Verified`.
+- **Verificación:** `az communication email domain list` devuelve el dominio `Verified`.
+- **Coste:** por correo (~US$ 0,25 / 1000); el dominio gestionado no tiene coste fijo.
+
+#### R9 · Vinculación del dominio y credenciales
+
+- **Aprobación:** Bloque 3.
+- **Comando:** `az communication update ... --linked-domains "/subscriptions/.../domains/AzureManagedDomain"`.
+- **Incidencia:** Git Bash convertía el ID que empieza con `/` en `C:/Program Files/Git/...` y Azure respondió `LinkedInvalidPropertyId`. Se resolvió con `MSYS_NO_PATHCONV=1`; queda documentado para futuras llamadas con IDs de recurso.
+- **Resultado:** dominio enlazado (`Succeeded`).
+- **Credenciales:** `ACS_CONNECTION_STRING` (177 caracteres) y `ACS_SENDER="DoNotReply@c01f66c3-...azurecomm.net"` escritos en `.env` (ignorado por git). **No se registra la clave en este archivo.**
+- **Verificación de la app:** con esos valores, `correo.acs_configurado()` → `True`, `modo_demo()` → `False` y `mostrar_enlace_demo()` → `False`.
+- **Pendiente:** el envío real de prueba se hará en el Bloque 5 (correo de destino fuera del repositorio).
+
+---
+
+## Tarea 17
+
+- **Fecha:** 2026-12-06
+- **Detalle de la tarea:** Cerrar dos decisiones antes del Bloque 4: (a) no activar Application Insights porque la Web App es un contenedor Linux personalizado y Python no tiene instrumentación automática; (b) dejar Azure Key Vault para el Bloque 6. Además, cambiar la etiqueta de la imagen a `consultorio-v1` (no `latest`) y construirla con ACR Tasks.
+- **Prompt inicial:** «B si azure no lo soporta con python en un contenedor linux, mantenemos la opc B… lo dejamos para el bloque 6… lo mantenemos sin app insights» · «nombre de la imagen o etiqueta sera consultorio-v1 no latest y la ejecucion del dockerfile será con acr task. bloque 4 autorizado».
+- **Propuesta de la IA:** Mantener monitorización con `/health`, `az webapp log tail` y métricas de plataforma. Key Vault como Bloque 6 opcional (referencias + identidad gestionada, sin cambios de código). Imagen `consultorio-v1` construida con `az acr build` (ACR Tasks, sin Docker local).
+- **Mi decisión:** Aprobado. Bloque 4 autorizado con imagen `consultorio-v1`; App Insights descartado y Key Vault diferido al Bloque 6.
+
+#### R10 · Imagen en ACR Tasks (`consultorio-v1`)
+
+- **Aprobación:** Bloque 4 («bloque 4 autorizado»), con etiqueta `consultorio-v1` y build por ACR Tasks.
+- **Comando:** `az acr build -r acrclinica179622153931331 -t consultorio:consultorio-v1 .`.
+- **Resultado:** `Succeeded` (run `ch2`); repositorio `consultorio` con la etiqueta `consultorio-v1`.
+- **Cambios e incidencias:**
+  - El primer intento usó `-t consultorio-v1`, que en `az acr build` significa **repositorio** `consultorio-v1` con etiqueta `latest`. Se corrigió a `consultorio:consultorio-v1` y se borró el repositorio accidental con `az acr repository delete`.
+  - La CLI de Windows abortó dos veces al **transmitir** los logs (`UnicodeEncodeError: 'charmap' codec`), aunque el build siguió en el servidor. Se verificó el avance con `az acr task list-runs`.
+  - No se usa Docker local.
+
+#### R11 · Web App con contenedor
+
+- **Aprobación:** Bloque 4.
+- **Comando:** `az webapp create -g ... -p clinica-plan-179622153931331 -n clinica-app-179622153931331 --deployment-container-image-name acrclinica.../consultorio:consultorio-v1` y `az webapp config container set` con credenciales **admin del ACR**.
+- **Resultado:** `Running`; `https://clinica-app-179622153931331.azurewebsites.net`; `linuxFxVersion = DOCKER|acrclinica.../consultorio:consultorio-v1`.
+- **Coste:** US$ 0 adicional (plan B1 ya existente).
+
+#### R12 · Settings, siempre encendida, health check y HTTPS
+
+- **Aprobación:** Bloque 4.
+- **Settings (17):** `WEBSITES_PORT`, `WEBSITES_ENABLE_APP_SERVICE_STORAGE`, `DB_PATH=/home/data/consultorio.db`, `SQLITE_JOURNAL=delete`, `ENVIRONMENT=production`, `PUBLIC_BASE_URL`, `HTTPS=1`, `TZ`, `FOUNDRY_ACCOUNT`, `FOUNDRY_MODEL`, `API_KEY_FOUNDRY`, `SECRET_KEY`, `ACS_CONNECTION_STRING`, `ACS_SENDER` y las tres `DOCKER_REGISTRY_SERVER_*` del ACR. **Los valores secretos no se registran.**
+- **Comandos:** `az webapp config set --always-on true`; health check con `az rest --method patch .../config/web` porque esta versión de la CLI ya no acepta `--health-check-path`; `az webapp update --https-only true`.
+- **Resultado:** `alwaysOn=true`, `healthCheckPath=/health`, `httpsOnly=true`.
+- **Verificación:** `https://.../health` → `200 {"status":"ok"}`; `/login` → `200` con `Cache-Control: no-store` y `X-Content-Type-Options: nosniff`; `http://.../health` → `301`.
+- **Pendiente:** `AZURE_SEARCH_*` se añade en el Bloque 5.
+- **Descartado:** Application Insights (decisión B) y Key Vault (Bloque 6).
