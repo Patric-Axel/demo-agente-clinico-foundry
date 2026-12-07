@@ -65,6 +65,29 @@ Variables de correo y recuperación:
 | `RECUPERACION_TTL_MINUTOS`     | Vigencia del enlace (30 por defecto).                        |
 | `RECUPERACION_MOSTRAR_ENLACE`  | `1`/`0` para mostrar el enlace en pantalla (solo modo demo).  |
 
+Correo con Azure Communication Services (recomendado en App Service, donde el
+SMTP saliente suele estar bloqueado):
+
+| Variable                | Uso                                                          |
+|-------------------------|--------------------------------------------------------------|
+| `ACS_CONNECTION_STRING` | Connection string del recurso de Communication Services.     |
+| `ACS_SENDER`            | Remitente verificado (`DoNotReply@<dominio>.azurecomm.net`). |
+
+El orden de envío es **ACS → SMTP → modo demo**. Con ACS o SMTP configurados el
+enlace de recuperación nunca se muestra en pantalla.
+
+Base de conocimiento con Azure AI Search:
+
+| Variable               | Uso                                                          |
+|------------------------|--------------------------------------------------------------|
+| `AZURE_SEARCH_ENDPOINT`| `https://<servicio>.search.windows.net`.                     |
+| `AZURE_SEARCH_INDEX`   | Índice con políticas, servicios y perfiles de doctores.      |
+| `AZURE_SEARCH_KEY`     | Query key del índice (nunca la admin key).                   |
+| `AZURE_SEARCH_FILTER`  | Filtro OData opcional; por defecto `es_publico eq true`.     |
+
+El índice solo contiene documentos públicos: no incluye historias clínicas ni
+datos de pacientes.
+
 Ejemplo en PowerShell:
 
 ```powershell
@@ -154,6 +177,7 @@ cuenta es precargada. El registro rechaza el DNI y el email de recepción.
 ```text
 app.py                              # consola: login y enrutado por rol
 web.py                              # web: crea la app Flask (expone app)
+Dockerfile                          # imagen para App Service / ACR
 requirements.txt                    # dependencias
 consultorio/
   datos/
@@ -163,7 +187,7 @@ consultorio/
     passwords.py                    # PBKDF2-SHA256
     limite_intentos.py              # bloqueo de login en memoria
   notificaciones/
-    correo.py                       # SMTP, modo demo y correo de recuperación
+    correo.py                       # ACS, SMTP, modo demo y recuperación
   autenticacion/
     servicio.py                     # login unificado y registro de pacientes
     recuperacion.py                 # tokens de recuperación y reseteo
@@ -172,6 +196,7 @@ consultorio/
     recepcion.py                    # servicios administrativos
   agente/
     cliente.py                      # cliente Foundry, Conversacion y bucle
+    conocimiento.py                 # búsqueda en Azure AI Search (RAG)
     prompts.py                      # instrucciones de Alicia
     tools.py                        # tools cerradas sobre paciente_id
   interfaz/
@@ -266,24 +291,58 @@ Las reservas expiradas se liberan de forma perezosa al consultar o reservar.
 - Al restablecer la contraseña se cierra la sesión del dispositivo actual; las
   sesiones abiertas en otros dispositivos siguen vigentes hasta que expiren.
 
-## Despliegue en Azure App Service
+## Despliegue en Azure
 
-1. Define `SECRET_KEY`, `FOUNDRY_ACCOUNT`, `FOUNDRY_MODEL` y `API_KEY_FOUNDRY`
-   en **Configuration → Application settings**.
-2. Define `DB_PATH=/home/data/consultorio.db` para conservar SQLite en el
-   almacenamiento persistente.
-3. Comando de inicio:
+La demo usa App Service Linux con contenedor, ACR, SQLite en `/home/data`, ACS
+Email y AI Search. El `Dockerfile` de la raíz construye la imagen y expone el
+puerto 8000.
 
-   ```bash
-   gunicorn --bind 0.0.0.0 --timeout 600 web:app
-   ```
+```bash
+az acr build --registry <acr> --image consultorio:latest .
 
-Si el sistema de archivos no soporta WAL, define `SQLITE_JOURNAL=delete`.
+az webapp create -g <rg> -p <plan> -n <app> \
+  --container-image-name <acr>.azurecr.io/consultorio:latest \
+  --container-registry-url https://<acr>.azurecr.io \
+  --container-registry-user <usuario> \
+  --container-registry-password <clave>
+```
 
-Para el correo de recuperación, Azure App Service suele restringir el SMTP
-saliente. En producción usa un proveedor con API (por ejemplo, Azure
-Communication Services Email): el punto de integración es
-`consultorio/notificaciones/correo.py` (`enviar_correo`).
+Application settings mínimos:
+
+| Variable | Valor |
+|---|---|
+| `WEBSITES_PORT` | `8000` |
+| `WEBSITES_ENABLE_APP_SERVICE_STORAGE` | `true` |
+| `DB_PATH` | `/home/data/consultorio.db` |
+| `SQLITE_JOURNAL` | `delete` (Azure Files no soporta WAL de forma fiable) |
+| `ENVIRONMENT` | `production` |
+| `PUBLIC_BASE_URL` | `https://<app>.azurewebsites.net` |
+| `SECRET_KEY` | Clave larga y aleatoria |
+| `HTTPS` | `1` |
+| `TZ` | `America/Lima` |
+| `FOUNDRY_ACCOUNT`, `FOUNDRY_MODEL`, `API_KEY_FOUNDRY` | Datos de Foundry |
+| `ACS_CONNECTION_STRING`, `ACS_SENDER` | Correo de recuperación |
+| `AZURE_SEARCH_ENDPOINT`, `AZURE_SEARCH_INDEX`, `AZURE_SEARCH_KEY` | Base de conocimiento |
+
+Activa **Always On** y configura el health check en `/health`. El contenedor
+corre con **un solo worker** (`--workers 1 --threads 8`) porque el límite de
+intentos de login y el journal de SQLite viven en el proceso. Para escalar a
+varias instancias hay que mover ese estado a Redis y la base a Azure SQL o
+PostgreSQL.
+
+`/health` comprueba SQLite con `SELECT 1` y responde `200` o `503` sin exigir
+login ni revelar el error.
+
+### Base de conocimiento
+
+1. Sube los PDFs a un contenedor privado de Blob Storage.
+2. En Azure AI Search usa **Import and vectorize data** con un deployment de
+   embeddings (`text-embedding-3-small`).
+3. El índice necesita los campos `titulo`, `fragmento`, `fuente`, `tipo` y
+   `es_publico` (booleano).
+4. El agente los consulta con la herramienta `buscar_conocimiento` y cita la
+   fuente. Si falta configuración, la herramienta responde con un error
+   controlado y el chat sigue funcionando.
 
 ## Pruebas y calidad
 
@@ -297,11 +356,13 @@ python -m coverage report -m
 Instala las herramientas de desarrollo con
 `python -m pip install -r requirements-dev.txt`.
 
-Las pruebas usan una base SQLite temporal y no llaman a Foundry. Cubren reglas
-de citas, autenticación, recuperación de contraseña, servicios de recepción,
+Las pruebas usan una base SQLite temporal y no llaman a Foundry ni a Azure. Cubren
+reglas de citas, autenticación, recuperación de contraseña, servicios de recepción,
 menú de consola, rutas web (login, roles, chat mockeado, filtros, cancelación y
-doctores) y el bucle de herramientas del agente con un cliente falso: se
-verifica que cada ronda reenvía `tools` e `instructions` sin salir a la red.
+doctores), el bucle de herramientas del agente con un cliente falso —se verifica
+que cada ronda reenvía `tools` e `instructions` sin salir a la red—, la búsqueda
+en la base de conocimiento con un cliente falso, el envío por ACS con dobles y
+`/health` (200/503).
 
 El workflow `.github/workflows/ci.yml` ejecuta lint, pruebas y cobertura (mínimo
 80 %) en Python 3.10 y 3.13.

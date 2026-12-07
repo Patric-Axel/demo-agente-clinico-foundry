@@ -1,3 +1,4 @@
+from consultorio.agente.conocimiento import buscar_conocimiento
 from consultorio.dominio.citas import (
     cancelar_cita,
     confirmar_cita,
@@ -137,6 +138,30 @@ TOOLS = [
             "required": [],
         },
     },
+    {
+        "type": "function",
+        "name": "buscar_conocimiento",
+        "description": (
+            "Busca en los documentos públicos del consultorio: políticas, "
+            "servicios, procedimientos y perfiles profesionales de los "
+            "doctores. Úsala para responder preguntas sobre esos temas y "
+            "cita siempre la fuente. No contiene historias clínicas ni "
+            "datos de pacientes."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "consulta": {
+                    "type": "string",
+                    "description": (
+                        "Texto a buscar, en español y con las palabras "
+                        "clave del tema."
+                    ),
+                },
+            },
+            "required": ["consulta"],
+        },
+    },
 ]
 
 
@@ -162,4 +187,5 @@ def crear_funciones(paciente_id):
         ),
         "mis_citas": lambda: listar_citas_paciente(paciente_id),
         "mis_datos": lambda: obtener_datos_paciente(paciente_id),
+        "buscar_conocimiento": buscar_conocimiento,
     }

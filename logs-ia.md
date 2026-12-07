@@ -143,3 +143,13 @@ Cada nueva tarea añade una sección numerada al final del archivo.
 - **Propuesta de la IA:** Ejecutar `python -m unittest discover -s tests -v`, `python -m ruff check .` y `python -m coverage report -m`; revisar el árbol de trabajo y dejar los cambios sin commitear para revisión.
 - **Mi decisión:** Aprobado y aplicado. Resultado: **199 pruebas en verde** (182 previas + 17 nuevas), ruff sin hallazgos y cobertura total del **85 %**. Los cambios quedan en la rama `fix/agent-loop-calidad`, sin commit, a la espera de revisión.
 
+
+---
+
+## Tarea 15
+
+- **Fecha:** 2026-12-06
+- **Detalle de la tarea:** Ejecutar el plan de despliegue en Azure aprobado. Etapa 1: preparar el código para el contenedor y el demo (Dockerfile, `.dockerignore`, `/health`, adaptador de ACS Email, base de conocimiento con Azure AI Search y tool `buscar_conocimiento`), con pruebas, sin crear todavía recursos en Azure.
+- **Prompt inicial:** «realizar el plan aprobado y pedir mi revision y autorización para continuar al siguiente recurso.»
+- **Propuesta de la IA:** Rama `feature/azure-demo`. Añadir `Dockerfile` (`python:3.12-slim`, puerto 8000, gunicorn `--workers 1 --threads 8`) y `.dockerignore`. En `correo.py`, enviar por **ACS → SMTP → modo demo** con importación perezosa del SDK. Crear `consultorio/agente/conocimiento.py` (`buscar_conocimiento` sobre AI Search, con filtro `es_publico eq true` y errores controlados), registrar la tool y ampliar el prompt. Añadir `/health` con `SELECT 1`. Actualizar dependencias, `.env.example`, `README.md` y `AGENTS.md`. Nuevas pruebas: `test_web_salud.py`, `test_agente_conocimiento.py`, casos ACS en `test_correo.py` y `tests/base_entorno.py` para aislar el modo demo.
+- **Mi decisión:** Aprobado y aplicado. `ruff` limpio y **216 pruebas en verde** con cobertura del **85 %**. Los recursos de Azure se crean en las siguientes etapas, pidiendo revisión y autorización antes de cada uno.

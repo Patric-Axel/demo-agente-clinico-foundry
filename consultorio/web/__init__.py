@@ -3,6 +3,7 @@ import secrets
 
 from flask import Flask, jsonify, render_template, request
 
+from consultorio.datos.conexion import obtener_conexion
 from consultorio.datos.esquema import inicializar_base_datos
 from consultorio.web.sesion import csrf_token, csrf_valido, usuario_actual
 
@@ -63,6 +64,17 @@ def crear_app(config=None):
         )
 
     inicializar_base_datos()
+
+    @app.get("/health")
+    def _salud():
+        """Comprobación de salud para App Service (sin login)."""
+        try:
+            with obtener_conexion() as conexion:
+                conexion.execute("SELECT 1").fetchone()
+        except Exception:
+            app.logger.exception("Falló la comprobación de salud")
+            return jsonify({"status": "error"}), 503
+        return jsonify({"status": "ok"})
 
     @app.context_processor
     def _contexto_global():

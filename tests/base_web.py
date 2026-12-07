@@ -2,6 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from base_entorno import forzar_modo_demo
+
 from consultorio.autenticacion.servicio import registrar_usuario
 from consultorio.datos import conexion
 from consultorio.seguridad import limite_intentos
@@ -17,6 +19,7 @@ class BaseWebTest(unittest.TestCase):
 
     def setUp(self):
         limite_intentos.reiniciar()
+        forzar_modo_demo()
         self._directorio = tempfile.TemporaryDirectory()
         conexion.DB_PATH = Path(self._directorio.name) / "prueba.db"
         self.app = crear_app({

@@ -7,6 +7,8 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
+from base_entorno import forzar_modo_demo
+
 from consultorio.autenticacion.servicio import autenticar, registrar_usuario
 from consultorio.datos import conexion
 from consultorio.datos.esquema import inicializar_base_datos
@@ -21,6 +23,7 @@ class ConsolaRecuperacionTest(unittest.TestCase):
     def setUp(self):
         self._directorio = tempfile.TemporaryDirectory()
         conexion.DB_PATH = Path(self._directorio.name) / "prueba.db"
+        forzar_modo_demo()
         inicializar_base_datos()
 
         resultado = registrar_usuario(

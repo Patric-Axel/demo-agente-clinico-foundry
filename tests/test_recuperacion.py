@@ -4,6 +4,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from base_entorno import forzar_modo_demo
+
 from consultorio.autenticacion.recuperacion import (
     MENSAJE_GENERICO,
     restablecer_password,
@@ -28,6 +30,7 @@ class EsquemaRecuperacionTest(unittest.TestCase):
     def setUp(self):
         self._directorio = tempfile.TemporaryDirectory()
         conexion.DB_PATH = Path(self._directorio.name) / "prueba.db"
+        forzar_modo_demo()
         inicializar_base_datos()
 
     def tearDown(self):
@@ -79,6 +82,7 @@ class RecuperacionServicioTest(unittest.TestCase):
     def setUp(self):
         self._directorio = tempfile.TemporaryDirectory()
         conexion.DB_PATH = Path(self._directorio.name) / "prueba.db"
+        forzar_modo_demo()
         inicializar_base_datos()
 
         self.enviados = []
