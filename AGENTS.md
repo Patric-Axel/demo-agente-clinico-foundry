@@ -94,6 +94,7 @@ Todo el código, el SQL, los prompts y los textos de usuario están en español;
 - El contenedor usa un solo worker de gunicorn: el límite de intentos y SQLite dependen del proceso. Para varias instancias, mueve el límite a Redis y la base a Azure SQL o PostgreSQL.
 
 ## Gotchas
+- `coverage` lee `[tool.coverage]` de `pyproject.toml`; en Python 3.10 necesita `tomli` (declarado en `requirements-dev.txt` con marcador de versión). Sin él, el CI falla al ejecutar las pruebas.
 - La migración marca las citas antiguas como `confirmado`. Si hay duplicados de `(fecha, hora)`, el índice único no se crea y se imprime una advertencia.
 - Las pruebas reasignan `consultorio.datos.conexion.DB_PATH` en `setUp`; no compartas conexiones entre pruebas.
 - Las pruebas web crean la app con `crear_app({"TESTING": True, "SECRET_KEY": ...})` y usan `session_transaction()` para obtener el token CSRF.

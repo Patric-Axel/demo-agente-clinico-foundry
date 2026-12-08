@@ -39,4 +39,4 @@ jobs:
             -m unittest discover -s tests -v
 
       - name: Cobertura
-        run: python -m coverage report -m
+        run: python -m coverage report -m --fail-under=80

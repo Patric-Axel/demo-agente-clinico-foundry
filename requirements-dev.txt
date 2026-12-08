@@ -2,3 +2,5 @@
 coverage>=7.0
 ruff>=0.6
 pypdf>=5
+# coverage lee [tool.coverage] de pyproject.toml; en Python 3.10 necesita tomli.
+tomli>=2; python_version < "3.11"

@@ -326,3 +326,13 @@ Cada nueva tarea añade una sección numerada al final del archivo.
 - **Recepción:** login con `70000001` y panel `/recepcion` → `200`.
 - **Correo directo ACS:** envío a la dirección de prueba con estado `Succeeded` (id `eeeb2471-...`); entrega pendiente de confirmación del usuario.
 - **Hallazgo:** al confirmar la cita en un turno nuevo, el agente no recordaba el `cita_id`. Se añadió al prompt la regla de recuperarlo con `mis_citas` antes de confirmar o cancelar, sin inventar identificadores.
+
+---
+
+## Tarea 19
+
+- **Fecha:** 2026-12-07
+- **Detalle de la tarea:** Diagnosticar y corregir el fallo del workflow de GitHub Actions en la matriz de Python 3.10 (la de 3.13 pasaba).
+- **Prompt inicial:** «tenemos este error al pasar el CI, en github-actions.»
+- **Propuesta de la IA:** El run `47960687732` fallaba en el paso **Pruebas** solo en 3.10. Como los logs requieren permisos de administrador, se reprodujo el job en local con **Python 3.10.11** en un venv limpio. Causa: `coverage` 7.16 ya no instala `tomli` y, al leer `[tool.coverage]` de `pyproject.toml`, aborta en Python < 3.11 con «Can't read 'pyproject.toml' without TOML support». En 3.13 usa `tomllib` y por eso pasaba.
+- **Mi decisión:** Aprobado y aplicado. Se añade `tomli>=2; python_version < "3.11"` a `requirements-dev.txt` y `--fail-under=80` al paso de cobertura (el umbral que ya documentaba el proyecto). Verificado en 3.10.11: 217 pruebas OK y cobertura 85 %. Queda anotado en los gotchas de `AGENTS.md`.
