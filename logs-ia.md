@@ -336,3 +336,44 @@ Cada nueva tarea añade una sección numerada al final del archivo.
 - **Prompt inicial:** «tenemos este error al pasar el CI, en github-actions.»
 - **Propuesta de la IA:** El run `47960687732` fallaba en el paso **Pruebas** solo en 3.10. Como los logs requieren permisos de administrador, se reprodujo el job en local con **Python 3.10.11** en un venv limpio. Causa: `coverage` 7.16 ya no instala `tomli` y, al leer `[tool.coverage]` de `pyproject.toml`, aborta en Python < 3.11 con «Can't read 'pyproject.toml' without TOML support». En 3.13 usa `tomllib` y por eso pasaba.
 - **Mi decisión:** Aprobado y aplicado. Se añade `tomli>=2; python_version < "3.11"` a `requirements-dev.txt` y `--fail-under=80` al paso de cobertura (el umbral que ya documentaba el proyecto). Verificado en 3.10.11: 217 pruebas OK y cobertura 85 %. Queda anotado en los gotchas de `AGENTS.md`.
+
+---
+
+## Tarea 20
+
+- **Fecha:** 2026-12-07
+- **Detalle de la tarea:** Compactar la documentación sin sobrecargar `AGENTS.md` (máximo 120 líneas), ejecutar el **Bloque 6** (Key Vault + identidad gestionada + referencias) y desplegar la imagen `consultorio-v2` con el ajuste del prompt.
+- **Prompt inicial:** «compacta y autorizo el bloque 6. además confirmo que el correo llegó a la bandeja de spam. por otro lado no sobrecargar más el @AGENTS.md: dejarlo solo con las líneas que tiene, con máximo 120 líneas en todo caso. al finalizar enviarme un resumen del proyecto.»
+- **Propuesta de la IA:** Mantener `AGENTS.md` en 112 líneas añadiendo la nota de Key Vault dentro de una viñeta existente. Para el Bloque 6: crear `kvclinica179622153931331` con RBAC, guardar los cuatro secretos, asignar identidad gestionada a la Web App con **Key Vault Secrets User**, sustituir los valores por referencias `@Microsoft.KeyVault(...)` y reapuntar el contenedor a `consultorio:consultorio-v2`.
+- **Mi decisión:** Aprobado y ejecutado. La imagen v2 ya está desplegada; `/health`, login, chat con RAG y recuperación funcionan con los secretos resueltos desde Key Vault.
+
+### Bitácora de recursos (continuación)
+
+#### R17 · Key Vault
+
+- **Comando:** `az keyvault create -n kvclinica179622153931331 -g rg-clinica-labs-179622153931331 -l eastus2 --enable-rbac-authorization true --retention-days 90`.
+- **Resultado:** `https://kvclinica179622153931331.vault.azure.net/`, RBAC activo, borrado suave 90 días, estado `Succeeded`.
+- **Permisos:** «Key Vault Secrets Officer» al usuario firmante para poder cargar secretos.
+
+#### R18 · Secretos
+
+- **Comando:** cuatro `az keyvault secret set` con los valores de `.env`.
+- **Resultado:** `secret-key`, `api-key-foundry`, `acs-connection-string` y `azure-search-key` creados; los valores no se registran en la bitácora.
+
+#### R19 · Identidad gestionada
+
+- **Comando:** `az webapp identity assign` + `az role assignment create` con «Key Vault Secrets User» sobre el vault.
+- **Resultado:** principal `6d94ef37-86a5-42fe-80f4-8757bf3f8f6c` con lectura de secretos solo en ese vault.
+
+#### R20 · Referencias y nueva imagen
+
+- **Comando:** `az webapp config appsettings set` con `@Microsoft.KeyVault(VaultName=...;SecretName=...)` para los cuatro secretos; `az acr build -t consultorio:consultorio-v2` (run `ch3`, `Succeeded`) y `az webapp config container set` a la etiqueta v2.
+- **Resultado:** 20 App Settings, cuatro de ellas referencias; la Web App sirve `consultorio:consultorio-v2`.
+
+#### R21 · Verificación del Bloque 6
+
+- **Health y login:** `200` en ambos tras el reinicio.
+- **Chat con RAG:** la consulta sobre cancelación responde con las 24 horas y cita `politicas.pdf`; usa la API key de Foundry y la query key de Search resueltas desde Key Vault.
+- **Sesión:** el login firma la cookie con el `SECRET_KEY` del vault.
+- **Correo:** `/recuperar` responde el mensaje genérico, no muestra enlace en pantalla (ACS configurado) y no registra advertencias de envío; el usuario confirmó la recepción previa en spam.
+- **CI:** commit `c09d85e` corrige la matriz 3.10 (`tomli`) y exige cobertura mínima de 80 %.
