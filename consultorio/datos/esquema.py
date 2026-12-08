@@ -14,6 +14,21 @@ RECEPCIONISTA_INICIAL = {
 }
 
 
+# Foto pública de cada doctor dentro de web/estaticos/doctores/.
+FOTOS_INICIALES = {
+    1: "ana-torres.jpg",
+    2: "luis-mendoza.jpg",
+    3: "carla-rojas.jpg",
+    4: "diego-vargas.jpg",
+    5: "maria-flores.jpg",
+    6: "jose-ramirez.jpg",
+    7: "lucia-castro.jpg",
+    8: "pedro-salazar.jpg",
+    9: "sofia-herrera.jpg",
+    10: "andres-paredes.jpg",
+}
+
+
 DOCTORES_INICIALES = [
     (1, "Ana Torres", "Psicología Clínica", "09:00", "17:00"),
     (2, "Luis Mendoza", "Psicología Infantil", "08:00", "16:00"),
@@ -58,6 +73,7 @@ def _migrar_esquema(conexion):
         conexion, "citas", "reserva_expira_en", "reserva_expira_en TEXT"
     )
     _asegurar_columna(conexion, "citas", "creado_en", "creado_en TEXT")
+    _asegurar_columna(conexion, "doctores", "foto", "foto TEXT")
 
     try:
         conexion.execute("""
@@ -93,6 +109,22 @@ def _migrar_esquema(conexion):
         CREATE INDEX IF NOT EXISTS idx_recuperaciones_usuario
         ON recuperaciones_password (rol, usuario_id)
     """)
+
+
+def _sembrar_fotos_iniciales(conexion):
+    """Asigna la foto del catálogo solo a los doctores que no tienen una.
+
+    Las bases creadas antes de este campo quedan con `foto` nula; este
+    relleno idempotente evita que el catálogo arranque sin imágenes y no
+    pisa una foto cambiada manualmente.
+    """
+    for doctor_id, archivo in FOTOS_INICIALES.items():
+        conexion.execute("""
+            UPDATE doctores
+            SET foto = ?
+            WHERE id = ?
+              AND (foto IS NULL OR TRIM(foto) = '')
+        """, (archivo, doctor_id))
 
 
 def _sembrar_recepcionista(conexion):
@@ -205,6 +237,7 @@ def inicializar_base_datos():
             VALUES (?, ?, ?, ?, ?)
         """, DOCTORES_INICIALES)
 
+        _sembrar_fotos_iniciales(conexion)
         _sembrar_recepcionista(conexion)
 
 

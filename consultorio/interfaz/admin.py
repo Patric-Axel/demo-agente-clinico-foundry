@@ -33,8 +33,10 @@ def mostrar_pacientes():
 
 
 def mostrar_doctores():
-    """Imprime el listado de doctores con su horario."""
-    resultado = citas.listar_doctores()
+    """Imprime el listado de doctores con su horario y foto."""
+    resultado = citas.catalogo_doctores(
+        por_pagina=citas.MAXIMO_POR_PAGINA_CATALOGO
+    )
 
     print("\n" + "=" * 60)
     print("DOCTORES REGISTRADOS")
@@ -45,11 +47,13 @@ def mostrar_doctores():
         return resultado
 
     for doctor in resultado["doctores"]:
+        foto = doctor.get("foto") or "sin foto"
         print(
             f"ID: {doctor['id']} | "
             f"Nombre: {doctor['nombre']} | "
             f"Especialidad: {doctor['especialidad']} | "
-            f"Horario: {doctor['hora_inicio']} - {doctor['hora_fin']}"
+            f"Horario: {doctor['hora_inicio']} - {doctor['hora_fin']} | "
+            f"Foto: {foto}"
         )
 
     print(f"Total: {resultado['total']}")
@@ -172,9 +176,12 @@ def registrar_doctor():
     especialidad = input("Especialidad: ").strip()
     hora_inicio = input("Hora de inicio (HH:MM): ").strip()
     hora_fin = input("Hora de fin (HH:MM): ").strip()
+    foto = input(
+        "Foto (opcional, archivo en estaticos/doctores/): "
+    ).strip() or None
 
     resultado = servicio.registrar_doctor(
-        nombre, especialidad, hora_inicio, hora_fin
+        nombre, especialidad, hora_inicio, hora_fin, foto=foto
     )
 
     if not resultado["success"]:
@@ -187,7 +194,8 @@ def registrar_doctor():
         f"ID: {doctor['id']} | "
         f"Nombre: {doctor['nombre']} | "
         f"Especialidad: {doctor['especialidad']} | "
-        f"Horario: {doctor['hora_inicio']} - {doctor['hora_fin']}"
+        f"Horario: {doctor['hora_inicio']} - {doctor['hora_fin']} | "
+        f"Foto: {doctor.get('foto') or 'sin foto'}"
     )
     return resultado
 
@@ -201,7 +209,9 @@ def actualizar_doctor():
         print("Error: debe indicar el ID del doctor.")
         return {"success": False, "mensaje": "ID de doctor vacío."}
 
-    doctores = citas.listar_doctores()["doctores"]
+    doctores = citas.catalogo_doctores(
+        por_pagina=citas.MAXIMO_POR_PAGINA_CATALOGO
+    )["doctores"]
     doctor = next(
         (item for item in doctores if str(item["id"]) == doctor_id), None
     )
@@ -219,6 +229,14 @@ def actualizar_doctor():
         input(f"Hora de inicio [{doctor['hora_inicio']}]: ").strip() or None
     )
     hora_fin = input(f"Hora de fin [{doctor['hora_fin']}]: ").strip() or None
+    foto_actual = doctor.get("foto") or "sin foto"
+    foto = input(
+        f"Foto [{foto_actual}] (escribe - para quitarla): "
+    ).strip()
+    if foto == "-":
+        foto = ""
+    else:
+        foto = foto or None
 
     resultado = servicio.actualizar_doctor(
         doctor_id,
@@ -226,6 +244,7 @@ def actualizar_doctor():
         especialidad=especialidad,
         hora_inicio=hora_inicio,
         hora_fin=hora_fin,
+        foto=foto,
     )
 
     if not resultado["success"]:
@@ -238,7 +257,9 @@ def actualizar_doctor():
         f"ID: {actualizado['id']} | "
         f"Nombre: {actualizado['nombre']} | "
         f"Especialidad: {actualizado['especialidad']} | "
-        f"Horario: {actualizado['hora_inicio']} - {actualizado['hora_fin']}"
+        f"Horario: {actualizado['hora_inicio']} - "
+        f"{actualizado['hora_fin']} | "
+        f"Foto: {actualizado.get('foto') or 'sin foto'}"
     )
     return resultado
 

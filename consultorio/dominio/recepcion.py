@@ -14,6 +14,10 @@ ESTADOS_CITA = ("reservado", "confirmado", "cancelado", "expirado")
 RE_FECHA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 RE_DNI = re.compile(r"^\d{8}$")
 RE_HORA = re.compile(r"^\d{2}:\d{2}$")
+RE_FOTO = re.compile(r"^[A-Za-z0-9._-]+$")
+
+EXTENSIONES_FOTO = ("jpg", "jpeg", "png", "webp")
+LONGITUD_MAXIMA_FOTO = 120
 
 HORAS_FIN_VALIDAS = HORAS_VALIDAS + (HORA_CIERRE.strftime("%H:%M"),)
 
@@ -55,6 +59,37 @@ def _validar_hora_doctor(texto, nombre, horas_permitidas):
         )
 
     return datetime.strptime(texto, "%H:%M").time(), None
+
+
+def _validar_foto(valor):
+    """Valida el nombre del archivo de la foto; vacío se guarda como NULL.
+
+    Solo se acepta el nombre, nunca una ruta o una URL: la imagen se sirve
+    desde `web/estaticos/doctores/`.
+    """
+    texto = str(valor or "").strip()
+    if not texto:
+        return None, None
+
+    if len(texto) > LONGITUD_MAXIMA_FOTO:
+        return None, (
+            "El nombre de la foto no puede superar "
+            f"{LONGITUD_MAXIMA_FOTO} caracteres."
+        )
+
+    if not RE_FOTO.fullmatch(texto) or ".." in texto:
+        return None, (
+            "La foto debe ser solo el nombre del archivo, sin rutas ni "
+            "caracteres especiales."
+        )
+
+    if "." not in texto:
+        return None, "La foto debe incluir una extensión (jpg, png o webp)."
+
+    if texto.rsplit(".", 1)[1].lower() not in EXTENSIONES_FOTO:
+        return None, "La foto debe ser un archivo jpg, jpeg, png o webp."
+
+    return texto, None
 
 
 def _validar_horario_doctor(hora_inicio, hora_fin):
@@ -280,7 +315,7 @@ def cancelar_cita_recepcionista(cita_id):
     }
 
 
-def registrar_doctor(nombre, especialidad, hora_inicio, hora_fin):
+def registrar_doctor(nombre, especialidad, hora_inicio, hora_fin, foto=None):
     """Registra un doctor nuevo validando sus datos y horario."""
     nombre, error = _validar_texto_doctor(nombre, "nombre")
     if error:
@@ -298,12 +333,16 @@ def registrar_doctor(nombre, especialidad, hora_inicio, hora_fin):
     if error:
         return {"success": False, "mensaje": error}
 
+    foto, error = _validar_foto(foto)
+    if error:
+        return {"success": False, "mensaje": error}
+
     with obtener_conexion() as conexion:
         cursor = conexion.execute("""
             INSERT INTO doctores
-                (nombre, especialidad, hora_inicio, hora_fin)
-            VALUES (?, ?, ?, ?)
-        """, (nombre, especialidad, hora_inicio, hora_fin))
+                (nombre, especialidad, hora_inicio, hora_fin, foto)
+            VALUES (?, ?, ?, ?, ?)
+        """, (nombre, especialidad, hora_inicio, hora_fin, foto))
         doctor_id = cursor.lastrowid
 
     return {
@@ -314,6 +353,7 @@ def registrar_doctor(nombre, especialidad, hora_inicio, hora_fin):
             "especialidad": especialidad,
             "hora_inicio": hora_inicio,
             "hora_fin": hora_fin,
+            "foto": foto,
         },
         "mensaje": "Doctor registrado correctamente.",
     }
@@ -359,6 +399,7 @@ def actualizar_doctor(
     especialidad=None,
     hora_inicio=None,
     hora_fin=None,
+    foto=None,
 ):
     """Actualiza parcialmente un doctor.
 
@@ -373,7 +414,7 @@ def actualizar_doctor(
 
     if all(
         campo is None
-        for campo in (nombre, especialidad, hora_inicio, hora_fin)
+        for campo in (nombre, especialidad, hora_inicio, hora_fin, foto)
     ):
         return {
             "success": False,
@@ -382,7 +423,7 @@ def actualizar_doctor(
 
     with obtener_conexion() as conexion:
         fila = conexion.execute("""
-            SELECT id, nombre, especialidad, hora_inicio, hora_fin
+            SELECT id, nombre, especialidad, hora_inicio, hora_fin, foto
             FROM doctores
             WHERE id = ?
         """, (doctor_id,)).fetchone()
@@ -405,6 +446,13 @@ def actualizar_doctor(
                 return {"success": False, "mensaje": error}
         else:
             nueva_especialidad = fila["especialidad"]
+
+        if foto is not None:
+            nueva_foto, error = _validar_foto(foto)
+            if error:
+                return {"success": False, "mensaje": error}
+        else:
+            nueva_foto = fila["foto"]
 
         inicio_ingresado = (
             fila["hora_inicio"] if hora_inicio is None else hora_inicio
@@ -440,13 +488,15 @@ def actualizar_doctor(
 
         conexion.execute("""
             UPDATE doctores
-            SET nombre = ?, especialidad = ?, hora_inicio = ?, hora_fin = ?
+            SET nombre = ?, especialidad = ?, hora_inicio = ?, hora_fin = ?,
+                foto = ?
             WHERE id = ?
         """, (
             nuevo_nombre,
             nueva_especialidad,
             nuevo_inicio,
             nuevo_fin,
+            nueva_foto,
             doctor_id,
         ))
 
@@ -458,6 +508,7 @@ def actualizar_doctor(
             "especialidad": nueva_especialidad,
             "hora_inicio": nuevo_inicio,
             "hora_fin": nuevo_fin,
+            "foto": nueva_foto,
         },
         "mensaje": "Doctor actualizado correctamente.",
     }

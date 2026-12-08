@@ -249,9 +249,22 @@ function renderDoctores() {
       celdaAcciones.dataset.etiqueta = "Acciones";
       celdaAcciones.appendChild(acciones);
 
+      const celdaNombre = celda("Nombre", "");
+      if (doctor.foto) {
+        const miniatura = crear("img");
+        miniatura.className = "tabla__foto";
+        miniatura.src = `/estaticos/doctores/${encodeURIComponent(doctor.foto)}`;
+        miniatura.alt = "";
+        miniatura.loading = "lazy";
+        miniatura.width = 34;
+        miniatura.height = 34;
+        celdaNombre.appendChild(miniatura);
+      }
+      celdaNombre.appendChild(document.createTextNode(doctor.nombre));
+
       fila.append(
         celda("ID", String(doctor.id)),
-        celda("Nombre", doctor.nombre),
+        celdaNombre,
         celda("Especialidad", doctor.especialidad),
         celda("Horario", `${doctor.hora_inicio} – ${doctor.hora_fin}`),
         celdaAcciones
@@ -405,6 +418,24 @@ const dialogoDoctor = $("#dialogo-doctor");
 const formDoctor = $("#form-doctor");
 const errorDoctor = $("#error-doctor");
 const guardarDoctor = $("#guardar-doctor");
+const entradaFoto = $("#doctor-foto");
+const vistaFoto = $("#doctor-foto-preview");
+
+function actualizarVistaFoto() {
+  const archivo = entradaFoto.value.trim();
+  if (!archivo) {
+    vistaFoto.hidden = true;
+    vistaFoto.removeAttribute("src");
+    return;
+  }
+  vistaFoto.src = `/estaticos/doctores/${encodeURIComponent(archivo)}`;
+  vistaFoto.hidden = false;
+}
+
+entradaFoto.addEventListener("input", actualizarVistaFoto);
+vistaFoto.addEventListener("error", () => {
+  vistaFoto.hidden = true;
+});
 
 function abrirDoctor(doctor = null) {
   formDoctor.reset();
@@ -419,14 +450,17 @@ function abrirDoctor(doctor = null) {
     $("#doctor-especialidad").value = doctor.especialidad;
     $("#doctor-inicio").value = doctor.hora_inicio;
     $("#doctor-fin").value = doctor.hora_fin;
+    entradaFoto.value = doctor.foto || "";
   } else {
     $("#titulo-dialogo-doctor").textContent = "Registrar doctor";
     guardarDoctor.textContent = "Guardar doctor";
     $("#doctor-id").value = "";
     $("#doctor-inicio").value = "09:00";
     $("#doctor-fin").value = "17:00";
+    entradaFoto.value = "";
   }
 
+  actualizarVistaFoto();
   dialogoDoctor.showModal();
   window.setTimeout(() => $("#doctor-nombre").focus(), 60);
 }
@@ -441,6 +475,7 @@ formDoctor.addEventListener("submit", async (evento) => {
     especialidad: $("#doctor-especialidad").value.trim(),
     hora_inicio: $("#doctor-inicio").value,
     hora_fin: $("#doctor-fin").value,
+    foto: entradaFoto.value.trim(),
   };
 
   guardarDoctor.disabled = true;

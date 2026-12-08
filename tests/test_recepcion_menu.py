@@ -210,6 +210,7 @@ class MenuRecepcionTest(BaseRecepcionTest):
             "Psicología Educativa",
             "09:00",
             "17:00",
+            "",
         )
 
         self.assertTrue(resultado["success"], resultado)
@@ -222,6 +223,7 @@ class MenuRecepcionTest(BaseRecepcionTest):
             "1",
             "",
             "Terapia Cognitiva",
+            "",
             "",
             "",
         )
@@ -241,7 +243,7 @@ class MenuRecepcionTest(BaseRecepcionTest):
         self._cita_confirmada(doctor_id=1, hora="10:00")
 
         resultado, texto = self._capturar(
-            admin.actualizar_doctor, "1", "", "", "11:00", ""
+            admin.actualizar_doctor, "1", "", "", "11:00", "", ""
         )
 
         self.assertFalse(resultado["success"])

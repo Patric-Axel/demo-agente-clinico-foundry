@@ -38,70 +38,114 @@
     </div>
   </header>
 
-  <div class="chat-hilo" id="hilo">
-    <section class="bienvenida" id="bienvenida">
-      <div class="avatar avatar--grande" aria-hidden="true">A</div>
-      <p class="sobrelinea">Tu asistente</p>
-      <h1>Hola, {{ usuario.nombre.split(' ')[0] }}</h1>
-      <p class="bienvenida__texto">
-        Soy Alicia. Puedo ayudarte a conocer a nuestros especialistas,
-        encontrar un horario y gestionar tus citas. ¿Por dónde te gustaría
-        empezar?
-      </p>
+  <div class="chat-cuerpo">
+    <div class="chat-columna">
+      <div class="chat-hilo" id="hilo">
+        <section class="bienvenida" id="bienvenida">
+          <div class="avatar avatar--grande" aria-hidden="true">A</div>
+          <p class="sobrelinea">Tu asistente</p>
+          <h1>Hola, {{ usuario.nombre.split(' ')[0] }}</h1>
+          <p class="bienvenida__texto">
+            Soy Alicia. Puedo ayudarte a conocer a nuestros especialistas,
+            encontrar un horario y gestionar tus citas. ¿Por dónde te gustaría
+            empezar?
+          </p>
 
-      <div class="sugerencias" aria-label="Sugerencias">
-        <button type="button" class="sugerencia" data-sugerencia="Quiero reservar una cita">
-          <span class="sugerencia__icono" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18"><rect x="4" y="5" width="16" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 3v4M16 3v4M4 10h16M9 15h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-          </span>
-          Reservar una cita
-        </button>
-        <button type="button" class="sugerencia" data-sugerencia="Muéstrame los doctores disponibles">
-          <span class="sugerencia__icono" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="8" r="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 20c.6-3.6 3.2-5.6 7-5.6s6.4 2 7 5.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-          </span>
-          Ver especialistas
-        </button>
-        <button type="button" class="sugerencia" data-sugerencia="Muéstrame mis citas">
-          <span class="sugerencia__icono" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18"><path d="M8 6h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M8 4h4v4H8zM8 13h7M8 17h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-          </span>
-          Mis citas
-        </button>
-        <button type="button" class="sugerencia" data-sugerencia="¿Cuáles son mis datos registrados?">
-          <span class="sugerencia__icono" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="9" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 20c.7-3.4 3.3-5.3 7-5.3s6.3 1.9 7 5.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-          </span>
-          Mis datos
-        </button>
+          <div class="sugerencias" aria-label="Sugerencias">
+            <button type="button" class="sugerencia" data-sugerencia="Quiero reservar una cita">
+              <span class="sugerencia__icono" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18"><rect x="4" y="5" width="16" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 3v4M16 3v4M4 10h16M9 15h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              </span>
+              Reservar una cita
+            </button>
+            <button type="button" class="sugerencia" data-sugerencia="Muéstrame los doctores disponibles">
+              <span class="sugerencia__icono" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="8" r="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 20c.6-3.6 3.2-5.6 7-5.6s6.4 2 7 5.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              </span>
+              Ver especialistas
+            </button>
+            <button type="button" class="sugerencia" data-sugerencia="Muéstrame mis citas">
+              <span class="sugerencia__icono" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18"><path d="M8 6h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M8 4h4v4H8zM8 13h7M8 17h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              </span>
+              Mis citas
+            </button>
+            <button type="button" class="sugerencia" data-sugerencia="¿Cuáles son mis datos registrados?">
+              <span class="sugerencia__icono" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="9" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 20c.7-3.4 3.3-5.3 7-5.3s6.3 1.9 7 5.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              </span>
+              Mis datos
+            </button>
+          </div>
+        </section>
+
+        <div id="mensajes" class="mensajes" aria-live="polite"></div>
+
+        <div id="escribiendo" class="mensaje mensaje--asistente escribiendo" hidden>
+          <div class="avatar" aria-hidden="true">A</div>
+          <div class="burbuja burbuja--puntos" aria-label="Alicia está escribiendo">
+            <span></span><span></span><span></span>
+          </div>
+        </div>
       </div>
-    </section>
 
-    <div id="mensajes" class="mensajes" aria-live="polite"></div>
-
-    <div id="escribiendo" class="mensaje mensaje--asistente escribiendo" hidden>
-      <div class="avatar" aria-hidden="true">A</div>
-      <div class="burbuja burbuja--puntos" aria-label="Alicia está escribiendo">
-        <span></span><span></span><span></span>
-      </div>
+      <form id="form-chat" class="chat-compositor">
+        <div class="campo-mensaje">
+          <textarea id="mensaje" rows="1" maxlength="2000"
+            placeholder="Escribe tu mensaje…" aria-label="Mensaje para Alicia"
+            autocomplete="off"></textarea>
+          <button id="enviar" type="submit" class="boton-enviar"
+            aria-label="Enviar mensaje" title="Enviar mensaje">
+            <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="m4 12 16-8-6 16-3.2-6.8L4 12Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="m10.8 13.2 3.4-3.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <p class="chat-pista">Enter para enviar · Shift + Enter para una nueva línea</p>
+      </form>
     </div>
+
+    <aside class="catalogo" aria-labelledby="titulo-catalogo">
+      <header class="catalogo__cabecera">
+        <p class="sobrelinea">Equipo</p>
+        <h2 id="titulo-catalogo">Especialistas</h2>
+        <p class="catalogo__resumen" id="catalogo-resumen">
+          Cargando especialistas…
+        </p>
+      </header>
+
+      <div class="catalogo__filtros">
+        <div class="campo">
+          <label for="filtro-nombre">Buscar por nombre</label>
+          <input id="filtro-nombre" type="search" name="q"
+            placeholder="Ej. Ana" maxlength="80" autocomplete="off">
+        </div>
+        <div class="campo">
+          <label for="filtro-especialidad">Especialidad</label>
+          <select id="filtro-especialidad" name="especialidad">
+            <option value="">Todas</option>
+          </select>
+        </div>
+      </div>
+
+      <ul class="catalogo__lista" id="catalogo-lista"
+        data-base="{{ url_for('static', filename='doctores/') }}"
+        aria-live="polite"></ul>
+
+      <nav class="catalogo__paginacion" id="catalogo-paginacion"
+        aria-label="Paginación del catálogo" hidden>
+        <button type="button" id="pagina-anterior" class="boton-pagina">
+          ‹ Anterior
+        </button>
+        <span id="pagina-estado" class="catalogo__pagina">Página 1 de 1</span>
+        <button type="button" id="pagina-siguiente" class="boton-pagina">
+          Siguiente ›
+        </button>
+      </nav>
+    </aside>
   </div>
-
-  <form id="form-chat" class="chat-compositor">
-    <div class="campo-mensaje">
-      <textarea id="mensaje" rows="1" maxlength="2000"
-        placeholder="Escribe tu mensaje…" aria-label="Mensaje para Alicia"
-        autocomplete="off"></textarea>
-      <button id="enviar" type="submit" class="boton-enviar"
-        aria-label="Enviar mensaje" title="Enviar mensaje">
-        <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="m4 12 16-8-6 16-3.2-6.8L4 12Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="m10.8 13.2 3.4-3.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
-      </button>
-    </div>
-    <p class="chat-pista">Enter para enviar · Shift + Enter para una nueva línea</p>
-  </form>
 </div>
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='catalogo.js') }}"></script>
 <script src="{{ url_for('static', filename='chat.js') }}"></script>
 {% endblock %}

@@ -44,8 +44,8 @@ Todo el código, el SQL, los prompts y los textos de usuario están en español;
 - `consultorio/agente/conocimiento.py`: `buscar_conocimiento(consulta)` consulta Azure AI Search (`AZURE_SEARCH_*`) y devuelve `titulo`, `fragmento`, `fuente` y `tipo`. Filtra por `es_publico` y nunca indexa datos de pacientes.
 - `consultorio/autenticacion/servicio.py`: login unificado por DNI; devuelve `rol` (`paciente` o `recepcionista`) y registro de pacientes con validaciones y colisiones de DNI/email.
 - `consultorio/autenticacion/recuperacion.py`: solicitud, validación y reseteo con tokens de un solo uso, TTL, límite de solicitudes y respuesta genérica.
-- `consultorio/dominio/citas.py`: reglas de negocio del paciente. `RESERVA_TTL_MINUTOS = 5`, `HORAS_VALIDAS` 08:00–17:00, sesiones de 45 min y restricción global de horario.
-- `consultorio/dominio/recepcion.py`: servicios administrativos: listar pacientes/citas, cancelar cualquier cita confirmada, registrar y actualizar doctores.
+- `consultorio/dominio/citas.py`: reglas de negocio del paciente y `catalogo_doctores()` (búsqueda sin acentos, filtro por especialidad y 6 por página). `RESERVA_TTL_MINUTOS = 5`, `HORAS_VALIDAS` 08:00–17:00, sesiones de 45 min y restricción global de horario.
+- `consultorio/dominio/recepcion.py`: servicios administrativos: listar pacientes/citas, cancelar cualquier cita confirmada, registrar y actualizar doctores (con `foto` opcional validada por nombre de archivo).
 - `consultorio/agente/tools.py`: `TOOLS` en formato Responses API (campos planos `type`/`name`/`parameters`) y `crear_funciones(paciente_id)`, que cierra el `paciente_id` en las lambdas.
 - `consultorio/agente/cliente.py`: cliente Foundry, clase `Conversacion` (un `previous_response_id` por usuario/sesión) y bucle de hasta 6 rondas de herramientas. Cada ronda reenvía `tools` e `instructions`, porque son parámetros por petición. Las funciones `preguntar_agente()`/`reiniciar_conversacion()` se mantienen como envoltorio del hilo global de la consola.
 - `consultorio/agente/prompts.py`: instrucciones de Alicia.
@@ -58,7 +58,7 @@ Todo el código, el SQL, los prompts y los textos de usuario están en español;
 - `consultorio/web/__init__.py`: `crear_app()`, configuración de sesión, CSRF, contexto Jinja, cabeceras de seguridad, `/health` (200/503 sin login) y manejo de 404/413.
 - `consultorio/web/sesion.py`: decoradores `requiere_login`/`requiere_rol`, generación y validación del token CSRF.
 - `consultorio/web/auth.py`: rutas `/`, `/login`, `/registro`, `/recuperar`, `/recuperar/<token>` y `/logout`; guarda `usuario`, limpia la conversación al iniciar sesión y cierra la sesión local al restablecer la contraseña.
-- `consultorio/web/paciente.py`: `/paciente`, `/api/chat` y `/api/reiniciar`; guarda el `previous_response_id` en la sesión de Flask.
+- `consultorio/web/paciente.py`: `/paciente`, `/api/chat`, `/api/doctores` y `/api/reiniciar`; guarda el `previous_response_id` en la sesión de Flask.
 - `consultorio/web/recepcion.py`: `/recepcion` y APIs de pacientes, doctores y citas; la cancelación valida que el `cita_id` pertenezca al listado filtrado.
 - `consultorio/web/plantillas/` y `estaticos/`: interfaz Jinja + CSS cálido y JS vanilla, sin build step.
 

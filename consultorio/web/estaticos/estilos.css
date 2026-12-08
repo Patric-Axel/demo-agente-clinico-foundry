@@ -653,7 +653,7 @@ button {
 .chat-app {
   display: flex;
   flex-direction: column;
-  width: min(920px, 100%);
+  width: min(1180px, 100%);
   height: 100dvh;
   margin: 0 auto;
   padding: 0 clamp(14px, 3vw, 28px);
@@ -954,6 +954,251 @@ button {
   text-align: center;
   font-size: .72rem;
   color: var(--texto-tenue);
+}
+
+/* ---------- Catálogo de especialistas ---------- */
+
+.chat-cuerpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+  gap: clamp(14px, 2vw, 24px);
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.chat-columna {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.catalogo {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 18px 0 max(18px, env(safe-area-inset-bottom));
+  padding: 18px 16px 14px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-lg);
+  background: var(--blanco);
+  box-shadow: var(--sombra-suave);
+}
+
+.catalogo__cabecera h2 {
+  margin: 2px 0 4px;
+  font-family: var(--fuente-titulos);
+  font-size: 1.28rem;
+}
+
+.catalogo__resumen {
+  margin: 0;
+  font-size: .8rem;
+  line-height: 1.45;
+  color: var(--texto-suave);
+}
+
+.catalogo__filtros {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 12px;
+}
+
+.catalogo__filtros .campo {
+  gap: 4px;
+}
+
+.catalogo__filtros label {
+  font-size: .74rem;
+  font-weight: 600;
+  color: var(--texto-suave);
+}
+
+.catalogo__filtros input,
+.catalogo__filtros select {
+  width: 100%;
+  padding: 8px 11px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-sm);
+  background: var(--crema-50);
+  font-size: .85rem;
+  color: var(--texto);
+}
+
+.catalogo__filtros input:focus,
+.catalogo__filtros select:focus {
+  outline: none;
+  border-color: var(--terracota-400);
+  box-shadow: 0 0 0 3px rgba(201, 114, 76, .12);
+}
+
+.catalogo__lista {
+  display: grid;
+  gap: 9px;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 2px;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--crema-300) transparent;
+}
+
+.catalogo__lista[aria-busy="true"] {
+  opacity: .55;
+}
+
+.catalogo__vacio {
+  padding: 16px 10px;
+  border: 1px dashed var(--borde-fuerte);
+  border-radius: var(--radio-md);
+  font-size: .82rem;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--texto-suave);
+}
+
+.doctor-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 11px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-md);
+  background: var(--crema-50);
+  transition: border-color var(--transicion), transform var(--transicion);
+}
+
+.doctor-card:hover {
+  border-color: var(--terracota-400);
+  transform: translateY(-1px);
+}
+
+.doctor-card__foto {
+  flex: 0 0 auto;
+  width: 62px;
+  height: 62px;
+  border-radius: 16px;
+  object-fit: cover;
+  background: var(--crema-200);
+}
+
+.doctor-card__foto--iniciales {
+  display: grid;
+  place-items: center;
+  font-family: var(--fuente-titulos);
+  font-size: 1.15rem;
+  color: var(--salvia-700);
+  background: var(--salvia-100);
+}
+
+.doctor-card__datos {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.doctor-card__nombre {
+  font-size: .92rem;
+  line-height: 1.25;
+  color: var(--texto);
+}
+
+.doctor-card__especialidad {
+  font-size: .76rem;
+  font-weight: 600;
+  color: var(--terracota-700);
+}
+
+.doctor-card__horario {
+  font-size: .73rem;
+  color: var(--texto-tenue);
+}
+
+.campo-con-foto {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.campo-con-foto input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.campo-con-foto .doctor-card__foto {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+}
+
+.tabla__foto {
+  width: 34px;
+  height: 34px;
+  margin-right: 9px;
+  border-radius: 10px;
+  object-fit: cover;
+  vertical-align: middle;
+  background: var(--crema-200);
+}
+
+.catalogo__paginacion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid var(--borde);
+}
+
+.boton-pagina {
+  padding: 6px 11px;
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  background: var(--blanco);
+  font-size: .76rem;
+  font-weight: 600;
+  color: var(--texto-suave);
+  cursor: pointer;
+  transition: border-color var(--transicion), color var(--transicion);
+}
+
+.boton-pagina:hover:not(:disabled) {
+  border-color: var(--terracota-400);
+  color: var(--terracota-700);
+}
+
+.boton-pagina:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.catalogo__pagina {
+  font-size: .74rem;
+  color: var(--texto-tenue);
+}
+
+@media (max-width: 1080px) {
+  .chat-cuerpo {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+    padding-bottom: 4px;
+  }
+
+  .chat-columna {
+    min-height: 60vh;
+  }
+
+  .catalogo {
+    margin-top: 4px;
+    max-height: none;
+  }
+
+  .catalogo__lista {
+    overflow: visible;
+  }
 }
 
 /* =========================================================

@@ -106,6 +106,54 @@ class ChatPacienteWebTest(BaseWebTest):
         self.assertEqual(respuesta.status_code, 400)
         self.assertFalse(respuesta.get_json()["success"])
 
+    def test_el_chat_incluye_el_catalogo_de_especialistas(self):
+        respuesta = self.client.get("/paciente")
+
+        self.assertEqual(respuesta.status_code, 200)
+        texto = respuesta.get_data(as_text=True)
+        self.assertIn("Especialistas", texto)
+        self.assertIn('id="catalogo-lista"', texto)
+        self.assertIn('id="filtro-especialidad"', texto)
+
+    def test_api_doctores_pagina_de_seis(self):
+        respuesta = self.client.get("/api/doctores")
+        datos = respuesta.get_json()
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTrue(datos["success"])
+        self.assertEqual(datos["por_pagina"], 6)
+        self.assertEqual(datos["total"], 10)
+        self.assertEqual(datos["paginas"], 2)
+        self.assertEqual(len(datos["doctores"]), 6)
+        self.assertTrue(datos["doctores"][0]["foto"])
+
+    def test_api_doctores_filtra_por_especialidad_y_nombre(self):
+        respuesta = self.client.get(
+            "/api/doctores",
+            query_string={"especialidad": "Psicología Clínica", "q": "ana"},
+        )
+        datos = respuesta.get_json()
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(datos["total"], 1)
+        self.assertEqual(datos["doctores"][0]["nombre"], "Ana Torres")
+
+    def test_api_doctores_requiere_sesion(self):
+        self.cerrar_sesion()
+
+        respuesta = self.client.get("/api/doctores")
+
+        self.assertEqual(respuesta.status_code, 401)
+        self.assertFalse(respuesta.get_json()["success"])
+
+    def test_api_doctores_rechaza_a_la_recepcionista(self):
+        self.cerrar_sesion()
+        self.iniciar_sesion("70000001", "recepcion123")
+
+        respuesta = self.client.get("/api/doctores")
+
+        self.assertEqual(respuesta.status_code, 403)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -83,6 +83,7 @@ def registrar_doctor():
         datos.get("especialidad"),
         datos.get("hora_inicio"),
         datos.get("hora_fin"),
+        foto=datos.get("foto"),
     )
     return _respuesta(resultado, codigo_ok=201)
 
@@ -107,5 +108,7 @@ def actualizar_doctor(doctor_id):
         especialidad=opcional("especialidad"),
         hora_inicio=opcional("hora_inicio"),
         hora_fin=opcional("hora_fin"),
+        # Un texto vacío borra la foto; ausente significa «no cambiar».
+        foto=(datos.get("foto") or "") if "foto" in datos else None,
     )
     return _respuesta(resultado)

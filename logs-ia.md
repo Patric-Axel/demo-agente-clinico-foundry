@@ -377,3 +377,35 @@ Cada nueva tarea añade una sección numerada al final del archivo.
 - **Sesión:** el login firma la cookie con el `SECRET_KEY` del vault.
 - **Correo:** `/recuperar` responde el mensaje genérico, no muestra enlace en pantalla (ACS configurado) y no registra advertencias de envío; el usuario confirmó la recepción previa en spam.
 - **CI:** commit `c09d85e` corrige la matriz 3.10 (`tomli`) y exige cobertura mínima de 80 %.
+
+---
+
+## Tarea 21
+
+- **Fecha:** 2026-12-08
+- **Detalle de la tarea:** Añadir al lado del chat del paciente un catálogo de doctores en tarjetas (foto, nombre y especialidad) con filtro por nombre y especialidad y paginación de 6; agregar el campo `foto` al registro del doctor. Los diagramas de arquitectura y la documentación de recursos quedan para después.
+- **Prompt inicial:** «en la vista del paciente queremos tener un chat y al lado la sección de los doctores. para visualizar en tarjetas el nombre del doctor y su especialidad junto con su imagen, con un filtro y paginación por especialidad, nombre; las imágenes están en la carpeta `doctor_catalog_images/`; además ajustar el registro del doctor: agregarle el campo foto.»
+- **Propuesta de la IA:** Copiar las 10 fotos ya normalizadas por nombre a `web/estaticos/doctores/` con slugs, añadir `doctores.foto` con migración y relleno *solo donde está vacía*, crear `catalogo_doctores()` con búsqueda sin acentos en Python y 6 por página, exponer `GET /api/doctores` para pacientes y montar un panel de dos columnas con tarjetas, debounce de 250 ms y paginación. En recepción, campo de foto opcional con vista previa y miniatura en la tabla.
+- **Mi decisión:** Aprobado y ejecutado con paginación de 6 y foto opcional (iniciales como respaldo). Se validó el nombre del archivo (sin rutas, `jpg/jpeg/png/webp`, máx. 120) para evitar traversal. Suite en **244 pruebas OK**, ruff limpio y despliegue `consultorio-v3`.
+
+### Bitácora de cambios
+
+#### R22 · Fotos del catálogo
+
+- **Comando:** copia de `doctor_catalog_images/0X_Nombre_Apellido.jpg` a `consultorio/web/estaticos/doctores/<nombre-apellido>.jpg` (10 archivos, 880 KB).
+- **Resultado:** las imágenes viajan dentro de la imagen Docker (`COPY . .`) y se sirven desde `/estaticos/doctores/`.
+
+#### R23 · Columna `foto` y migración
+
+- **Cambio:** `_asegurar_columna(doctores, foto, TEXT)` + `_sembrar_fotos_iniciales()`, que actualiza solo filas con `foto` nula o vacía.
+- **Verificación:** la BD local existente pasó de 10 filas sin foto a 10 con foto; el doctor 11 (Elena Ruiz) mantuvo `NULL`, como se esperaba.
+
+#### R24 · Catálogo y API
+
+- **Cambio:** `catalogo_doctores(consulta, especialidad, pagina, por_pagina)` en `dominio/citas.py` y `GET /api/doctores` con `@requiere_rol("paciente")`.
+- **Verificación:** 10 doctores, 2 páginas de 6 y 4, filtro por especialidad, búsqueda «maria» → «María Flores» y página 99 ajustada a la última.
+
+#### R25 · Interfaz
+
+- **Cambio:** `chat.html` en dos columnas, `catalogo.js` (debounce, estados vacíos, `aria-live`, iniciales si falta la foto) y estilos nuevos. En recepción, campo de foto con vista previa y miniatura en la tabla; la consola pregunta la foto y acepta `-` para quitarla.
+- **Verificación:** `/api/doctores` responde 401 sin sesión y 403 a la recepcionista; las fotos y `catalogo.js` se sirven con 200.

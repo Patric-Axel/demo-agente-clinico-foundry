@@ -1,5 +1,6 @@
 import re
 import sqlite3
+import unicodedata
 from datetime import date, datetime, time, timedelta
 
 from consultorio.datos.conexion import obtener_conexion
@@ -9,6 +10,11 @@ HORA_CIERRE = time(18, 0)
 DURACION_SESION_MINUTOS = 45
 RESERVA_TTL_MINUTOS = 5
 CANCELACION_MINIMA_HORAS = 24
+
+# Catálogo público de la vista del paciente.
+POR_PAGINA_CATALOGO = 6
+MAXIMO_POR_PAGINA_CATALOGO = 24
+LONGITUD_MAXIMA_BUSQUEDA = 80
 
 # Las citas solo empiezan en horas exactas dentro del horario de atención.
 HORAS_VALIDAS = tuple(f"{hora:02d}:00" for hora in range(8, 18))
@@ -115,6 +121,101 @@ def listar_doctores():
         "total": len(doctores),
         "duracion_sesion_minutos": DURACION_SESION_MINUTOS,
         "doctores": doctores,
+    }
+
+
+def _normalizar_texto(texto):
+    """Minúsculas y sin acentos, para buscar «maria» y encontrar «María»."""
+    descompuesto = unicodedata.normalize("NFKD", str(texto or ""))
+    return "".join(
+        caracter
+        for caracter in descompuesto
+        if not unicodedata.combining(caracter)
+    ).casefold()
+
+
+def _entero_positivo(valor, predeterminado):
+    try:
+        numero = int(valor)
+    except (TypeError, ValueError):
+        return predeterminado
+    return numero if numero > 0 else predeterminado
+
+
+def catalogo_doctores(
+    consulta=None,
+    especialidad=None,
+    pagina=1,
+    por_pagina=POR_PAGINA_CATALOGO,
+):
+    """Catálogo público con búsqueda por nombre, filtro y paginación.
+
+    La búsqueda por nombre se hace en Python para ignorar acentos
+    («maria» encuentra «María»), algo que `LIKE` en SQLite no resuelve
+    con caracteres no ASCII.
+    """
+    texto = str(consulta or "").strip()[:LONGITUD_MAXIMA_BUSQUEDA]
+    texto_normalizado = _normalizar_texto(texto)
+    filtro_especialidad = str(especialidad or "").strip()
+
+    pagina = _entero_positivo(pagina, 1)
+    por_pagina = _entero_positivo(por_pagina, POR_PAGINA_CATALOGO)
+    por_pagina = min(por_pagina, MAXIMO_POR_PAGINA_CATALOGO)
+
+    with obtener_conexion() as conexion:
+        filas = conexion.execute("""
+            SELECT id, nombre, especialidad, hora_inicio, hora_fin, foto
+            FROM doctores
+            ORDER BY nombre
+        """).fetchall()
+
+    doctores = [
+        {
+            "id": fila["id"],
+            "nombre": fila["nombre"],
+            "especialidad": fila["especialidad"],
+            "hora_inicio": fila["hora_inicio"],
+            "hora_fin": fila["hora_fin"],
+            "foto": fila["foto"],
+        }
+        for fila in filas
+    ]
+
+    especialidades = sorted(
+        {doctor["especialidad"] for doctor in doctores},
+        key=_normalizar_texto,
+    )
+
+    if filtro_especialidad:
+        doctores = [
+            doctor
+            for doctor in doctores
+            if _normalizar_texto(doctor["especialidad"])
+            == _normalizar_texto(filtro_especialidad)
+        ]
+
+    if texto_normalizado:
+        doctores = [
+            doctor
+            for doctor in doctores
+            if texto_normalizado in _normalizar_texto(doctor["nombre"])
+        ]
+
+    doctores.sort(key=lambda doctor: _normalizar_texto(doctor["nombre"]))
+
+    total = len(doctores)
+    paginas = max(1, (total + por_pagina - 1) // por_pagina)
+    pagina = min(pagina, paginas)
+    inicio = (pagina - 1) * por_pagina
+
+    return {
+        "success": True,
+        "total": total,
+        "pagina": pagina,
+        "paginas": paginas,
+        "por_pagina": por_pagina,
+        "especialidades": especialidades,
+        "doctores": doctores[inicio:inicio + por_pagina],
     }
 
 

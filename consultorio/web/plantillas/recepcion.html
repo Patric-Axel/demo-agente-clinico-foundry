@@ -253,6 +253,19 @@
       <input id="doctor-especialidad" name="especialidad"
         placeholder="Ej. Psicología Educativa" required>
     </div>
+    <div class="campo">
+      <label for="doctor-foto">Foto (opcional)</label>
+      <div class="campo-con-foto">
+        <img id="doctor-foto-preview" class="doctor-card__foto"
+          alt="Vista previa de la foto" hidden>
+        <input id="doctor-foto" name="foto" maxlength="120"
+          placeholder="Ej. elena-ruiz.jpg" autocomplete="off">
+      </div>
+      <p class="ayuda-campo">
+        Nombre del archivo dentro de <code>estaticos/doctores/</code>.
+        Si lo dejas vacío, la tarjeta muestra las iniciales.
+      </p>
+    </div>
     <div class="formulario--rejilla">
       <div class="campo">
         <label for="doctor-inicio">Hora de inicio</label>

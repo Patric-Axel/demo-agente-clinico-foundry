@@ -8,6 +8,7 @@ from flask import (
 )
 
 from consultorio.agente.cliente import Conversacion
+from consultorio.dominio import citas
 from consultorio.web.sesion import requiere_rol, usuario_actual
 
 bp_paciente = Blueprint("paciente", __name__)
@@ -19,6 +20,16 @@ LONGITUD_MAXIMA_MENSAJE = 2000
 @requiere_rol("paciente")
 def chat():
     return render_template("chat.html", usuario=usuario_actual())
+
+
+@bp_paciente.route("/api/doctores")
+@requiere_rol("paciente")
+def api_doctores():
+    return jsonify(citas.catalogo_doctores(
+        consulta=request.args.get("q"),
+        especialidad=request.args.get("especialidad"),
+        pagina=request.args.get("pagina", 1),
+    ))
 
 
 @bp_paciente.route("/api/chat", methods=["POST"])
