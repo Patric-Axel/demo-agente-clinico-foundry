@@ -1,3 +1,5 @@
+import time
+
 from flask import (
     Blueprint,
     current_app,
@@ -14,6 +16,10 @@ from consultorio.web.sesion import requiere_rol, usuario_actual
 bp_paciente = Blueprint("paciente", __name__)
 
 LONGITUD_MAXIMA_MENSAJE = 2000
+
+
+def _milisegundos(inicio):
+    return round((time.perf_counter() - inicio) * 1000)
 
 
 @bp_paciente.route("/paciente")
@@ -54,12 +60,16 @@ def api_chat():
 
     usuario = usuario_actual()
     conversacion = Conversacion(session.get("conv_respuesta_id"))
+    inicio = time.perf_counter()
 
     try:
         respuesta = conversacion.preguntar(mensaje, usuario["id"])
     except Exception:
         # El detalle queda en el registro del servidor, nunca en la respuesta.
-        current_app.logger.exception("Error al consultar al agente")
+        current_app.logger.exception(
+            "chat_fallido duracion_ms=%s",
+            _milisegundos(inicio),
+        )
         return jsonify({
             "success": False,
             "mensaje": (
@@ -67,6 +77,13 @@ def api_chat():
                 "Inténtalo de nuevo en unos minutos."
             ),
         }), 502
+
+    # Solo métricas: nunca se registra el texto del paciente.
+    current_app.logger.info(
+        "chat_atendido duracion_ms=%s longitud=%s",
+        _milisegundos(inicio),
+        len(mensaje),
+    )
 
     session["conv_respuesta_id"] = conversacion.ultima_respuesta_id
 

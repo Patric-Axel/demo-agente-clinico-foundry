@@ -1,6 +1,11 @@
 import os
 
+from consultorio.telemetria import configurar_telemetria
 from consultorio.web import crear_app
+
+# Debe ejecutarse antes de crear la app para que OpenTelemetry instrumente
+# Flask, las peticiones salientes y el logging desde el primer request.
+configurar_telemetria()
 
 app = crear_app()
 
