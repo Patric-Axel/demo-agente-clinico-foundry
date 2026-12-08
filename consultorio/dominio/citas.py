@@ -100,7 +100,7 @@ def listar_doctores():
     """Consulta los doctores registrados, horarios y especialidades."""
     with obtener_conexion() as conexion:
         filas = conexion.execute("""
-            SELECT id, nombre, especialidad, hora_inicio, hora_fin
+            SELECT id, nombre, especialidad, hora_inicio, hora_fin, foto
             FROM doctores
             ORDER BY id
         """).fetchall()
@@ -112,6 +112,7 @@ def listar_doctores():
             "especialidad": fila["especialidad"],
             "hora_inicio": fila["hora_inicio"],
             "hora_fin": fila["hora_fin"],
+            "foto": fila["foto"],
         }
         for fila in filas
     ]

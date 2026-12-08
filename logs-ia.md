@@ -409,3 +409,9 @@ Cada nueva tarea añade una sección numerada al final del archivo.
 
 - **Cambio:** `chat.html` en dos columnas, `catalogo.js` (debounce, estados vacíos, `aria-live`, iniciales si falta la foto) y estilos nuevos. En recepción, campo de foto con vista previa y miniatura en la tabla; la consola pregunta la foto y acepta `-` para quitarla.
 - **Verificación:** `/api/doctores` responde 401 sin sesión y 403 a la recepcionista; las fotos y `catalogo.js` se sirven con 200.
+
+#### R26 · Miniatura en el panel de recepción
+
+- **Hallazgo:** el panel mostraba las fotos del catálogo, pero la tabla de recepción no, porque `/api/recepcion/doctores` usa `listar_doctores()`, que no devolvía `foto`.
+- **Cambio:** `listar_doctores()` incluye ahora `foto` (también la recibe la tool del agente, sin efectos) y la tabla pinta una miniatura de 34 px.
+- **Verificación:** `/api/recepcion/doctores` devuelve 10 doctores con `foto`; la suite sigue en 244 pruebas.

@@ -62,6 +62,7 @@ class RecepcionWebTest(BaseWebTest):
         datos = respuesta.get_json()
         self.assertEqual(datos["total"], 10)
         self.assertEqual(datos["doctores"][0]["nombre"], "Ana Torres")
+        self.assertEqual(datos["doctores"][0]["foto"], "ana-torres.jpg")
 
     def test_filtra_citas_por_estado(self):
         paciente = self._crear_paciente()
