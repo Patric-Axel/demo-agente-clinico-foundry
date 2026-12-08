@@ -58,7 +58,7 @@ def _limpio(texto):
 
 
 def _trocear(texto, maximo=MAXIMO_CARACTERES):
-    """Agrupa oraciones y líneas en fragmentos de hasta ``maximo`` caracteres."""
+    """Agrupa oraciones y líneas en fragmentos hasta ``maximo`` caracteres."""
     piezas = [
         pieza.strip()
         for pieza in re.split(r"\n|(?<=[.!?])\s+", texto)
@@ -131,9 +131,10 @@ def documentos(documentos_dir):
             if len(fragmento) < 40:
                 continue
             clave = f"{pdf.name}|{titulo}|{fragmento}"
+            resumen = hashlib.sha256(clave.encode("utf-8"))
             registros.append(
                 {
-                    "id": hashlib.sha256(clave.encode("utf-8")).hexdigest()[:32],
+                    "id": resumen.hexdigest()[:32],
                     "titulo": titulo[:200],
                     "fragmento": fragmento[:4000],
                     "fuente": pdf.name,
@@ -166,10 +167,9 @@ def _crear_indice(endpoint, indice, admin_key, recrear=False):
     from azure.core.credentials import AzureKeyCredential
     from azure.search.documents.indexes import SearchIndexClient
     from azure.search.documents.indexes.models import (
-        SearchField,
+        SearchableField,
         SearchFieldDataType,
         SearchIndex,
-        SearchableField,
         SimpleField,
     )
 

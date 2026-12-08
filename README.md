@@ -88,6 +88,17 @@ Base de conocimiento con Azure AI Search:
 El índice solo contiene documentos públicos: no incluye historias clínicas ni
 datos de pacientes.
 
+Los PDFs fuente viven en `documents/`. Para crear el índice y cargarlos:
+
+```bash
+export AZURE_SEARCH_ADMIN_KEY="<admin key>"
+python -m scripts.indexar_documentos --documentos documents --recrear
+```
+
+El script usa `pypdf` (incluido en `requirements-dev.txt`), crea el índice con
+los campos `titulo`, `fragmento`, `fuente`, `tipo` y `es_publico`, y sube los
+fragmentos. La app solo necesita la **query key**, nunca la admin key.
+
 Ejemplo en PowerShell:
 
 ```powershell

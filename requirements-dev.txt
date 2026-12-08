@@ -1,3 +1,4 @@
 -r requirements.txt
 coverage>=7.0
 ruff>=0.6
+pypdf>=5

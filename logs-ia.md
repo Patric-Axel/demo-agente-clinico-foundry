@@ -285,3 +285,44 @@ Cada nueva tarea añade una sección numerada al final del archivo.
 - **Verificación:** `https://.../health` → `200 {"status":"ok"}`; `/login` → `200` con `Cache-Control: no-store` y `X-Content-Type-Options: nosniff`; `http://.../health` → `301`.
 - **Pendiente:** `AZURE_SEARCH_*` se añade en el Bloque 5.
 - **Descartado:** Application Insights (decisión B) y Key Vault (Bloque 6).
+
+---
+
+## Tarea 18
+
+- **Fecha:** 2026-12-07
+- **Detalle de la tarea:** Ejecutar el Bloque 5 con los PDFs de `documents/`: crear el índice, cargar los documentos, conectar la app y correr los smoke tests del demo en Azure.
+- **Prompt inicial:** «@documents/ utiliza esa ruta ahi están los documentos.» y «continuar».
+- **Propuesta de la IA:** Índice de texto en español (sin vectores) con los campos que consume `buscar_conocimiento`; script `scripts/indexar_documentos.py` con `pypdf` para trocear por secciones (una política por fragmento, un perfil por doctor, un servicio por bloque); subida de los PDFs al contenedor privado; query key para la app; pruebas de extremo a extremo.
+- **Mi decisión:** Aprobado y aplicado. Se usa la carpeta `documents/` (en inglés) tal como la indicó el usuario; `.dockerignore` ignora `documents/` para no hornear los PDFs en la imagen.
+
+### Bitácora de recursos (continuación)
+
+#### R13 · Índice de Azure AI Search
+
+- **Comando:** `python -m scripts.indexar_documentos --recrear` con `AZURE_SEARCH_ADMIN_KEY`.
+- **Resultado:** índice `clinica-documentos-179622153931331` creado con `id`, `titulo`, `fragmento` (analizador `es.lucene`), `fuente`, `tipo` y `es_publico`; **26 fragmentos** indexados (10 perfiles, 10 políticas + intro, 4 servicios + intro).
+- **Verificación:** consultas REST y `buscar_conocimiento()` local devuelven el fragmento correcto para cancelación, perfiles y servicios.
+- **Cambios:** ninguno; se eligió búsqueda por texto en lugar de vectores para que `buscar_conocimiento` funcione sin cambios de código. Free no incluye semantic ranker.
+
+#### R14 · PDFs en Blob Storage
+
+- **Comando:** `az storage blob upload-batch -d documentos -s documents --account-name stclinica179622153931331 --overwrite`.
+- **Resultado:** `perfiles_profesionales.pdf` (6018 B), `politicas.pdf` (3576 B) y `servicios.pdf` (3300 B) en el contenedor privado `documentos`.
+- **Verificación:** `az storage blob list` devuelve los tres objetos.
+
+#### R15 · Query key y settings de búsqueda
+
+- **Comando:** `az search query-key create --name consultorio-app` y `az webapp config appsettings set` con `AZURE_SEARCH_ENDPOINT`, `AZURE_SEARCH_INDEX` y `AZURE_SEARCH_KEY`.
+- **Resultado:** 20 App Settings; la app usa la **query key** (52 caracteres), nunca la admin key. `.env` actualizado con los mismos valores (clave no registrada aquí).
+- **Verificación:** `buscar_conocimiento()` contra el índice real devuelve `success=True` y cita `fuente`/`tipo`.
+
+#### R16 · Smoke tests del demo
+
+- **Health:** `GET /health` → `200 {"status":"ok"}`.
+- **Registro y login:** alta de un paciente de prueba y redirección a `/paciente`; login correcto tras **reiniciar** la app (SQLite persiste en `/home/data`).
+- **Chat con RAG:** «¿Cuál es la política de cancelación?» cita `politicas.pdf` y las 24 horas; «¿Quién es Ana Torres?» cita `perfiles_profesionales.pdf` y su horario 09:00–17:00.
+- **Citas:** disponibilidad de Ana Torres para 2026-12-10, reserva a las 10:00 y confirmación. La cita apareció en recepción y se canceló desde el panel (estado `cancelado`).
+- **Recepción:** login con `70000001` y panel `/recepcion` → `200`.
+- **Correo directo ACS:** envío a la dirección de prueba con estado `Succeeded` (id `eeeb2471-...`); entrega pendiente de confirmación del usuario.
+- **Hallazgo:** al confirmar la cita en un turno nuevo, el agente no recordaba el `cita_id`. Se añadió al prompt la regla de recuperarlo con `mis_citas` antes de confirmar o cancelar, sin inventar identificadores.

@@ -12,8 +12,10 @@ Todo el código, el SQL, los prompts y los textos de usuario están en español;
 - `python app.py` — consola: login/registro y enrutado por rol (chat para pacientes, menú administrativo para recepcionistas). Crea o migra la BD al iniciar.
 - `python web.py` — web Flask en `http://127.0.0.1:5000`; misma lógica que la consola. Expone `app` para gunicorn (`web:app`).
 - `pip install -r requirements.txt` — dependencias (`Flask`, `openai`, `azure-communication-email`, `azure-search-documents`; `gunicorn` solo en Linux).
-- `az acr build -r <acr> -t consultorio:latest .` — construye la imagen en ACR, sin Docker local.
+- `az acr build -r <acr> -t consultorio:consultorio-v1 .` — construye la imagen en ACR, sin Docker local.
 - `python -m consultorio.datos.esquema` — crea/migra las tablas, siembra los 10 doctores y la cuenta de recepción.
+- `python -m scripts.indexar_documentos --solo-listar` — previsualiza los fragmentos de los PDFs de `documents/` sin tocar Azure.
+- `python -m scripts.indexar_documentos --recrear` — crea el índice de AI Search y sube los PDFs; requiere `AZURE_SEARCH_ADMIN_KEY`.
 - `python -m consultorio.herramientas.ver_registros` — volcado local de pacientes, recepcionistas y citas; solo para depuración.
 - `python -m unittest discover -s tests -v` — suite de reglas de citas, autenticación, servicios de recepción, menú administrativo, rutas web y bucle del agente con cliente falso; SQLite temporal y sin llamadas a Foundry.
 - `python -m ruff check .` — lint (configuración en `pyproject.toml`, 79 columnas).
