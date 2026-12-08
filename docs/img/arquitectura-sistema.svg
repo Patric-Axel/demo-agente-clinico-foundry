@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 860" width="1240" height="860" role="img" aria-labelledby="titulo-sistema">
+  <title id="titulo-sistema">Arquitectura del sistema del consultorio psicológico</title>
+  <desc>Capas de la aplicación: clientes, web Flask, dominio, agente de IA y servicios de Azure.</desc>
+
+  <defs>
+    <filter id="sombra" x="-10%" y="-10%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#54382a" flood-opacity="0.08"/>
+    </filter>
+    <marker id="flecha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#a29186"/>
+    </marker>
+  </defs>
+
+  <rect width="1240" height="860" fill="#fdfaf5"/>
+
+  <text x="60" y="58" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#3a2a22">Arquitectura del sistema</text>
+  <text x="60" y="84" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="13.5" fill="#7c6a5f">Alicia · agente clínico para consultorio psicológico — capas de la aplicación</text>
+
+  <!-- Leyenda -->
+  <g font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11.5" fill="#7c6a5f">
+    <rect x="60" y="106" width="13" height="13" rx="3" fill="#faf3ea" stroke="#e9d7c4"/>
+    <text x="80" y="117">Clientes y web</text>
+    <rect x="200" y="106" width="13" height="13" rx="3" fill="#f6f1e8" stroke="#e2d6c6"/>
+    <text x="220" y="117">Dominio</text>
+    <rect x="300" y="106" width="13" height="13" rx="3" fill="#e7efe2" stroke="#87a37f"/>
+    <text x="320" y="117">Agente IA</text>
+    <rect x="410" y="106" width="13" height="13" rx="3" fill="#f9edd5" stroke="#d6a24a"/>
+    <text x="430" y="117">Datos</text>
+    <rect x="500" y="106" width="13" height="13" rx="3" fill="#f8e5da" stroke="#dd916c"/>
+    <text x="520" y="117">Servicios de Azure</text>
+  </g>
+
+  <!-- Clientes -->
+  <g>
+    <rect x="60" y="150" width="1120" height="110" rx="18" fill="#fffdf9" stroke="#ebddce" filter="url(#sombra)"/>
+    <text x="82" y="176" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.6" fill="#a29186">CLIENTES</text>
+
+    <rect x="90" y="186" width="480" height="54" rx="12" fill="#faf3ea" stroke="#e9d7c4"/>
+    <text x="108" y="208" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#3a2a22">Navegador</text>
+    <text x="108" y="227" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11.5" fill="#7c6a5f">Chat + catálogo de especialistas · Jinja, CSS y JS</text>
+
+    <rect x="610" y="186" width="480" height="54" rx="12" fill="#faf3ea" stroke="#e9d7c4"/>
+    <text x="628" y="208" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#3a2a22">Consola</text>
+    <text x="628" y="227" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11.5" fill="#7c6a5f">app.py · login y menú según el rol</text>
+  </g>
+
+  <!-- Web -->
+  <g>
+    <rect x="60" y="285" width="640" height="190" rx="18" fill="#fffdf9" stroke="#ebddce" filter="url(#sombra)"/>
+    <text x="82" y="311" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.6" fill="#a29186">WEB · FLASK</text>
+
+    <rect x="80" y="322" width="280" height="62" rx="12" fill="#faf3ea" stroke="#e9d7c4"/>
+    <text x="96" y="345" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#3a2a22">Autenticación</text>
+    <text x="96" y="366" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#7c6a5f">login, registro, recuperación</text>
+
+    <rect x="380" y="322" width="280" height="62" rx="12" fill="#faf3ea" stroke="#e9d7c4"/>
+    <text x="396" y="345" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#3a2a22">Paciente</text>
+    <text x="396" y="366" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#7c6a5f">chat, catálogo y /api/*</text>
+
+    <rect x="80" y="397" width="280" height="62" rx="12" fill="#faf3ea" stroke="#e9d7c4"/>
+    <text x="96" y="420" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#3a2a22">Recepción</text>
+    <text x="96" y="441" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#7c6a5f">panel y APIs administrativas</text>
+
+    <rect x="380" y="397" width="280" height="62" rx="12" fill="#faf3ea" stroke="#e9d7c4"/>
+    <text x="396" y="420" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#3a2a22">Sesión y seguridad</text>
+    <text x="396" y="441" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#7c6a5f">CSRF, roles y /health</text>
+  </g>
+
+  <!-- Dominio -->
+  <g>
+    <rect x="720" y="285" width="460" height="190" rx="18" fill="#fffdf9" stroke="#ebddce" filter="url(#sombra)"/>
+    <text x="742" y="311" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.6" fill="#a29186">DOMINIO</text>
+
+    <rect x="740" y="322" width="200" height="62" rx="12" fill="#f6f1e8" stroke="#e2d6c6"/>
+    <text x="754" y="345" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#3a2a22">Citas y catálogo</text>
+    <text x="754" y="366" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#7c6a5f">reglas y disponibilidad</text>
+
+    <rect x="960" y="322" width="200" height="62" rx="12" fill="#f6f1e8" stroke="#e2d6c6"/>
+    <text x="974" y="345" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#3a2a22">Recepción</text>
+    <text x="974" y="366" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#7c6a5f">doctores y pacientes</text>
+
+    <rect x="740" y="397" width="200" height="62" rx="12" fill="#f6f1e8" stroke="#e2d6c6"/>
+    <text x="754" y="420" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#3a2a22">Autenticación</text>
+    <text x="754" y="441" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#7c6a5f">login unificado</text>
+
+    <rect x="960" y="397" width="200" height="62" rx="12" fill="#f6f1e8" stroke="#e2d6c6"/>
+    <text x="974" y="420" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#3a2a22">Seguridad</text>
+    <text x="974" y="441" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#7c6a5f">PBKDF2 y límite de intentos</text>
+  </g>
+
+  <!-- Agente -->
+  <g>
+    <rect x="60" y="500" width="640" height="190" rx="18" fill="#fffdf9" stroke="#ebddce" filter="url(#sombra)"/>
+    <text x="82" y="526" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.6" fill="#a29186">AGENTE IA</text>
+
+    <rect x="80" y="537" width="280" height="62" rx="12" fill="#e7efe2" stroke="#87a37f"/>
+    <text x="96" y="560" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#3a2a22">Conversación</text>
+    <text x="96" y="581" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#556f51">Foundry Responses API · 6 rondas</text>
+
+    <rect x="380" y="537" width="280" height="62" rx="12" fill="#e7efe2" stroke="#87a37f"/>
+    <text x="396" y="560" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#3a2a22">Prompts</text>
+    <text x="396" y="581" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#556f51">instrucciones de Alicia</text>
+
+    <rect x="80" y="612" width="280" height="62" rx="12" fill="#e7efe2" stroke="#87a37f"/>
+    <text x="96" y="635" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#3a2a22">Herramientas</text>
+    <text x="96" y="656" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#556f51">5 tools cerradas por paciente</text>
+
+    <rect x="380" y="612" width="280" height="62" rx="12" fill="#e7efe2" stroke="#87a37f"/>
+    <text x="396" y="635" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#3a2a22">Conocimiento</text>
+    <text x="396" y="656" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#556f51">RAG sobre AI Search</text>
+  </g>
+
+  <!-- Azure -->
+  <g>
+    <rect x="720" y="500" width="460" height="190" rx="18" fill="#fffdf9" stroke="#ebddce" filter="url(#sombra)"/>
+    <text x="742" y="526" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.6" fill="#a29186">AZURE · DATOS Y SERVICIOS</text>
+
+    <rect x="740" y="537" width="200" height="62" rx="12" fill="#f9edd5" stroke="#d6a24a"/>
+    <text x="754" y="560" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#3a2a22">SQLite</text>
+    <text x="754" y="581" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#7c6a5f">/home/data · citas</text>
+
+    <rect x="960" y="537" width="200" height="62" rx="12" fill="#f8e5da" stroke="#dd916c"/>
+    <text x="974" y="560" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#3a2a22">AI Foundry</text>
+    <text x="974" y="581" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#7c6a5f">gpt-4o-mini</text>
+
+    <rect x="740" y="612" width="200" height="62" rx="12" fill="#f8e5da" stroke="#dd916c"/>
+    <text x="754" y="635" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#3a2a22">AI Search</text>
+    <text x="754" y="656" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#7c6a5f">26 fragmentos públicos</text>
+
+    <rect x="960" y="612" width="200" height="62" rx="12" fill="#f8e5da" stroke="#dd916c"/>
+    <text x="974" y="635" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#3a2a22">ACS Email</text>
+    <text x="974" y="656" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#7c6a5f">recuperación de contraseña</text>
+  </g>
+
+  <!-- Flechas -->
+  <g stroke="#a29186" stroke-width="1.8" fill="none" marker-end="url(#flecha)">
+    <path d="M330 240 L330 285"/>
+    <path d="M850 240 L850 285"/>
+    <path d="M700 370 L720 370"/>
+    <path d="M380 475 L380 500"/>
+    <path d="M950 475 L950 500"/>
+    <path d="M700 600 L720 600"/>
+  </g>
+
+  <!-- Numeros de flujo -->
+  <g font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#fffdf9">
+    <circle cx="330" cy="263" r="10" fill="#b25a39"/>
+    <text x="326" y="267">1</text>
+    <circle cx="700" cy="370" r="10" fill="#b25a39"/>
+    <text x="696" y="374">2</text>
+    <circle cx="380" cy="487" r="10" fill="#b25a39"/>
+    <text x="376" y="491">3</text>
+    <circle cx="950" cy="487" r="10" fill="#b25a39"/>
+    <text x="946" y="491">4</text>
+    <circle cx="700" cy="600" r="10" fill="#b25a39"/>
+    <text x="696" y="604">5</text>
+  </g>
+
+  <!-- Pie -->
+  <g font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11.5" fill="#7c6a5f">
+    <text x="60" y="742">1 · HTTPS y sesión con cookie firmada</text>
+    <text x="420" y="742">2 · los servicios de dominio alimentan la web</text>
+    <text x="60" y="766">3 · el chat entra al agente y este llama a Foundry y AI Search</text>
+    <text x="420" y="766">5 · el agente ejecuta tools que leen y escriben citas</text>
+    <text x="60" y="790">4 · las citas y los pacientes viven en SQLite (/home/data)</text>
+    <text x="420" y="790">El correo de recuperación sale por ACS Email</text>
+  </g>
+
+  <text x="60" y="826" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10" fill="#a29186">Alicia · demo clínico · Azure App Service + AI Foundry + AI Search</text>
+</svg>

@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 900" width="1280" height="900" role="img" aria-labelledby="titulo-infra">
+  <title id="titulo-infra">Arquitectura de infraestructura del consultorio psicológico en Azure</title>
+  <desc>Recursos del grupo rg-clinica-labs-179622153931331: App Service, ACR, Key Vault, AI Foundry, AI Search, Storage, ACS Email y Application Insights.</desc>
+
+  <defs>
+    <filter id="sombra" x="-10%" y="-10%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#54382a" flood-opacity="0.08"/>
+    </filter>
+    <marker id="flecha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#a29186"/>
+    </marker>
+    <marker id="flecha-azul" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5b7fa6"/>
+    </marker>
+  </defs>
+
+  <rect width="1280" height="900" fill="#fdfaf5"/>
+
+  <text x="60" y="58" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#3a2a22">Arquitectura de infraestructura</text>
+  <text x="60" y="84" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="13.5" fill="#7c6a5f">Grupo de recursos rg-clinica-labs-179622153931331 · región East US 2 · una sola instancia</text>
+
+  <!-- Leyenda -->
+  <g font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11.5" fill="#7c6a5f">
+    <rect x="60" y="106" width="13" height="13" rx="3" fill="#faf3ea" stroke="#e9d7c4"/>
+    <text x="80" y="117">Cómputo</text>
+    <rect x="170" y="106" width="13" height="13" rx="3" fill="#e7efe2" stroke="#87a37f"/>
+    <text x="190" y="117">IA y búsqueda</text>
+    <rect x="290" y="106" width="13" height="13" rx="3" fill="#f9edd5" stroke="#d6a24a"/>
+    <text x="310" y="117">Datos y correo</text>
+    <rect x="420" y="106" width="13" height="13" rx="3" fill="#e8eef6" stroke="#5b7fa6"/>
+    <text x="440" y="117">Seguridad</text>
+    <rect x="530" y="106" width="13" height="13" rx="3" fill="#f8e5da" stroke="#dd916c"/>
+    <text x="550" y="117">Observabilidad y registro</text>
+  </g>
+
+  <!-- Grupo de recursos -->
+  <rect x="44" y="140" width="1192" height="700" rx="20" fill="#fffdf9" stroke="#e6d5c4" stroke-dasharray="6 4"/>
+  <text x="64" y="166" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.6" fill="#a29186">GRUPO DE RECURSOS · rg-clinica-labs-179622153931331 · EAST US 2</text>
+
+  <!-- Entrada de usuarios -->
+  <g>
+    <rect x="80" y="185" width="300" height="120" rx="16" fill="#faf3ea" stroke="#e9d7c4" filter="url(#sombra)"/>
+    <text x="98" y="210" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.4" fill="#a29186">USUARIOS</text>
+    <text x="98" y="238" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#3a2a22">HTTPS público</text>
+    <text x="98" y="260" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11.5" fill="#7c6a5f">*.azurewebsites.net</text>
+    <rect x="98" y="272" width="120" height="22" rx="11" fill="#fff" stroke="#e9d7c4"/>
+    <text x="112" y="287" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#7c6a5f">pacientes</text>
+    <rect x="228" y="272" width="134" height="22" rx="11" fill="#fff" stroke="#e9d7c4"/>
+    <text x="242" y="287" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#7c6a5f">recepción</text>
+  </g>
+
+  <!-- App Service -->
+  <g>
+    <rect x="80" y="335" width="380" height="180" rx="16" fill="#faf3ea" stroke="#e9d7c4" filter="url(#sombra)"/>
+    <text x="98" y="360" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.4" fill="#a29186">CÓMPUTO · APP SERVICE LINUX</text>
+    <text x="98" y="388" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#3a2a22">clinica-app-179622153931331</text>
+    <text x="98" y="410" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11.5" fill="#7c6a5f">Plan B1 · 1 instancia · contenedor Docker</text>
+    <text x="98" y="430" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11.5" fill="#7c6a5f">gunicorn --workers 1 --threads 8 · puerto 8000</text>
+    <rect x="98" y="446" width="160" height="46" rx="10" fill="#fff" stroke="#e9d7c4"/>
+    <text x="112" y="466" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#3a2a22">Imagen</text>
+    <text x="112" y="482" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#7c6a5f">consultorio:v5</text>
+    <rect x="272" y="446" width="168" height="46" rx="10" fill="#fff" stroke="#e9d7c4"/>
+    <text x="286" y="466" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#3a2a22">Identidad</text>
+    <text x="286" y="482" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#7c6a5f">gestionada del sistema</text>
+  </g>
+
+  <!-- ACR -->
+  <g>
+    <rect x="500" y="185" width="300" height="120" rx="16" fill="#f8e5da" stroke="#dd916c" filter="url(#sombra)"/>
+    <text x="518" y="210" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.4" fill="#a29186">REGISTRO DE CONTENEDORES</text>
+    <text x="518" y="238" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#3a2a22">acrclinica179622153931331</text>
+    <text x="518" y="260" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11.5" fill="#7c6a5f">Imágenes con etiqueta explícita</text>
+    <text x="518" y="286" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#8a6b52">consultorio-v1 · v2 · v3 · v4 · v5</text>
+  </g>
+
+  <!-- Key Vault -->
+  <g>
+    <rect x="840" y="185" width="360" height="120" rx="16" fill="#e8eef6" stroke="#5b7fa6" filter="url(#sombra)"/>
+    <text x="858" y="210" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.4" fill="#6d8399">SEGURIDAD · KEY VAULT</text>
+    <text x="858" y="238" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#3a2a22">kvclinica179622153931331</text>
+    <text x="858" y="260" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11.5" fill="#556f8c">Secretos como referencias @Microsoft.KeyVault</text>
+    <text x="858" y="286" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#6d8399">SECRET_KEY · API_KEY_FOUNDRY · ACS_CONNECTION_STRING</text>
+    <text x="858" y="302" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#6d8399">AZURE_SEARCH_KEY · appinsights-connection-string</text>
+  </g>
+
+  <!-- IA: Foundry + Search -->
+  <g>
+    <rect x="80" y="545" width="420" height="130" rx="16" fill="#e7efe2" stroke="#87a37f" filter="url(#sombra)"/>
+    <text x="98" y="570" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.4" fill="#5a7455">IA Y BÚSQUEDA</text>
+    <rect x="98" y="582" width="184" height="76" rx="10" fill="#fff" stroke="#c3d3bd"/>
+    <text x="112" y="606" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#3a2a22">AI Foundry</text>
+    <text x="112" y="624" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#556f51">Responses API</text>
+    <text x="112" y="640" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#556f51">gpt-4o-mini · tools</text>
+    <rect x="296" y="582" width="184" height="76" rx="10" fill="#fff" stroke="#c3d3bd"/>
+    <text x="310" y="606" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#3a2a22">AI Search</text>
+    <text x="310" y="624" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#556f51">nivel gratuito</text>
+    <text x="310" y="640" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#556f51">índice público · es.lucene</text>
+  </g>
+
+  <!-- Datos y correo -->
+  <g>
+    <rect x="530" y="545" width="330" height="130" rx="16" fill="#f9edd5" stroke="#d6a24a" filter="url(#sombra)"/>
+    <text x="548" y="570" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.4" fill="#8a6a30">DATOS Y CORREO</text>
+    <rect x="548" y="582" width="136" height="76" rx="10" fill="#fff" stroke="#e6d3a8"/>
+    <text x="562" y="606" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#3a2a22">SQLite</text>
+    <text x="562" y="624" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#8a6b52">/home/data</text>
+    <text x="562" y="640" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#8a6b52">consultorio.db</text>
+    <rect x="700" y="582" width="140" height="76" rx="10" fill="#fff" stroke="#e6d3a8"/>
+    <text x="714" y="606" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#3a2a22">ACS Email</text>
+    <text x="714" y="624" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#8a6b52">dominio verificado</text>
+    <text x="714" y="640" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#8a6b52">recuperación</text>
+  </g>
+
+  <!-- Almacenamiento -->
+  <g>
+    <rect x="890" y="545" width="310" height="130" rx="16" fill="#f9edd5" stroke="#d6a24a" filter="url(#sombra)"/>
+    <text x="908" y="570" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.4" fill="#8a6a30">ALMACENAMIENTO</text>
+    <text x="908" y="600" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#3a2a22">Storage Account</text>
+    <text x="908" y="622" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#8a6b52">Documentos públicos de la base</text>
+    <text x="908" y="638" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#8a6b52">de conocimiento (origen de AI Search)</text>
+    <text x="908" y="660" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#8a6b52">Los PDF se indexan desde documents/</text>
+  </g>
+
+  <!-- Observabilidad -->
+  <g>
+    <rect x="80" y="705" width="1120" height="115" rx="16" fill="#f8e5da" stroke="#dd916c" filter="url(#sombra)"/>
+    <text x="98" y="730" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.4" fill="#a26247">OBSERVABILIDAD</text>
+    <rect x="98" y="742" width="330" height="58" rx="10" fill="#fff" stroke="#e9c3b0"/>
+    <text x="112" y="765" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#3a2a22">Application Insights</text>
+    <text x="112" y="785" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#8a5c47">clinica-insights-179622153931331 · /health y métricas del chat</text>
+    <rect x="446" y="742" width="330" height="58" rx="10" fill="#fff" stroke="#e9c3b0"/>
+    <text x="460" y="765" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#3a2a22">Log Analytics</text>
+    <text x="460" y="785" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#8a5c47">clinica-logs-179622153931331 · workspace</text>
+    <rect x="794" y="742" width="388" height="58" rx="10" fill="#fff" stroke="#e9c3b0"/>
+    <text x="808" y="765" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#3a2a22">OpenTelemetry</text>
+    <text x="808" y="785" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#8a5c47">azure-monitor-opentelemetry · logger «consultorio»</text>
+  </g>
+
+  <!-- Flechas: usuarios a app -->
+  <g stroke="#a29186" stroke-width="1.8" fill="none" marker-end="url(#flecha)">
+    <path d="M230 305 L230 335"/>
+  </g>
+  <!-- App a ACR (pull) -->
+  <g stroke="#a29186" stroke-width="1.8" fill="none" marker-end="url(#flecha)" stroke-dasharray="5 4">
+    <path d="M520 305 C 505 330, 432 322, 420 335"/>
+  </g>
+  <text x="452" y="319" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10" fill="#a29186">pull</text>
+  <!-- App a Key Vault: baja por el corredor libre y sube hasta el Key Vault -->
+  <g stroke="#5b7fa6" stroke-width="1.8" fill="none" marker-end="url(#flecha-azul)">
+    <path d="M460 455 L 980 455 L 980 305"/>
+  </g>
+  <text x="560" y="447" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" fill="#5b7fa6">identidad gestionada → secretos</text>
+  <!-- App a IA -->
+  <g stroke="#a29186" stroke-width="1.8" fill="none" marker-end="url(#flecha)">
+    <path d="M270 515 L270 545"/>
+  </g>
+  <!-- App a datos -->
+  <g stroke="#a29186" stroke-width="1.8" fill="none" marker-end="url(#flecha)">
+    <path d="M400 515 C 460 540, 520 540, 560 582"/>
+  </g>
+  <!-- App a observabilidad: por el corredor izquierdo, sin tocar la caja de IA -->
+  <g stroke="#dd916c" stroke-width="1.8" fill="none" marker-end="url(#flecha)">
+    <path d="M96 515 L 64 545 L 64 690 L 96 705"/>
+  </g>
+  <!-- App Insights a Log Analytics -->
+  <g stroke="#a29186" stroke-width="1.6" fill="none" marker-end="url(#flecha)" stroke-dasharray="5 4">
+    <path d="M428 771 L446 771"/>
+  </g>
+
+  <!-- Pie -->
+  <g font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#7c6a5f">
+    <text x="60" y="872">CI/CD: GitHub Actions ejecuta ruff, la suite (248 pruebas) y build en ACR; el despliegue fija la etiqueta de imagen explícita.</text>
+  </g>
+</svg>
