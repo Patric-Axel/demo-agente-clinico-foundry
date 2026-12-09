@@ -507,3 +507,41 @@ Cada nueva tarea añade una sección numerada al final del archivo.
 - **Merge:** commit `5328304` (`merge: integrar azure-final-v6 en main`), con `--no-ff -X theirs`.
 - **Verificación:** `git diff --name-status azure-final-v6 main` vacío y `ruff` + **249 pruebas OK**.
 - **Publicación:** `main` empujado a `origin` (`49e566a..5328304`); CI del commit `5328304` en `completed success`.
+
+---
+
+## Tarea 25
+
+- **Fecha:** 2026-12-08
+- **Detalle de la tarea:** Corregir la telemetría para que Application Insights reciba la tabla `requests`, que seguía vacía aunque el resto de tablas sí llegaba. Sin construir ni desplegar una imagen nueva.
+- **Prompt inicial:** «aprobado al finalizar realizar el push en la rama con mi autoria luego yo hare el PR manual a main desde github.»
+- **Propuesta de la IA:** Instrumentar la **instancia** real de Flask con `FlaskInstrumentor().instrument_app(app)` al final de `crear_app()`; cubrirlo con pruebas (una de ellas con exportador en memoria) y documentarlo.
+- **Mi decisión:** Aprobado. Se implementa, se prueba y se publica en `azure-final-v6` con mi autoría; el PR a `main` lo haré yo desde GitHub. **No** se construye ni se despliega nada sin nueva confirmación.
+
+### Bitácora de cambios
+
+#### R37 · Causa raíz
+
+- **Diagnóstico:** `web.py` importa `consultorio.web` (y con él `flask.Flask`) antes de llamar a `configurar_telemetria()`. `instrument()` cambia `flask.Flask` por una subclase instrumentada, pero `crear_app()` usa la referencia capturada al importar, así que la app nace **sin** span de servidor.
+- **Evidencia:** en 7 días, `requests` = 0 y `exceptions` = 0, mientras `traces` = 153, `dependencies` = 32, `performanceCounters` = 480 y `customMetrics` = 23; en las dependencias de Foundry se cumple `operation_Id == operation_ParentId` (traza raíz sin petición padre).
+- **Descartado:** no era conexión, ni Key Vault, ni muestreo: el SDK sí exportaba.
+
+#### R38 · Código
+
+- **`consultorio/telemetria.py`:** nueva `instrumentar_app(app)`; solo actúa con `_ACTIVA`, es idempotente y un `try/except` evita que la telemetría tumbe el arranque. `_instrumentar_flask` comprueba `_is_instrumented_by_opentelemetry` para no repetir el aviso del distro.
+- **`consultorio/web/__init__.py`:** `telemetria.instrumentar_app(app)` al final de `crear_app()`, con la instancia ya creada.
+- **`web.py`:** solo se actualiza el comentario del arranque; el orden no cambia.
+- **Sin cambios:** `AGENTS.md`, reglas de negocio, rutas, plantillas y esquema.
+
+#### R39 · Pruebas y verificación
+
+- **`tests/test_telemetria.py`:** 7 pruebas nuevas: sin telemetría no instrumenta, instrumenta la instancia recibida, un fallo no propaga, `crear_app` instrumenta su instancia, la clase se fuerza solo si el distro no lo hizo, y una prueba **real** con `InMemorySpanExporter` que exige **un solo** span `SERVER` para `/health`.
+- **Verificación manual:** simulando el arranque de producción (mismo orden de imports que `web.py`, distro real y exportador en memoria) → `configurar_telemetria()=True`, app instrumentada, `/health` 200 y **1 span** `SERVER` `GET /health` con `http.status_code=200`; sin spans duplicados.
+- **Limitación:** la tabla `requests` en Azure solo se puede confirmar tras desplegar la nueva imagen.
+
+#### R40 · Documentación y validación
+
+- **`docs/despliegue.md`:** se documenta la instrumentación por instancia, la consulta `requests | summarize n=count(), ultimo=max(timestamp)` y el log de acceso como respaldo.
+- **`docs/como-use-la-ia.md`:** el límite de `requests` queda descrito con su causa y su corrección reales.
+- **Resultado:** `ruff` limpio, **256 pruebas OK** y cobertura total **86 %**.
+- **Pendiente:** construir `consultorio-v7`, repuntar la Web App y reiniciar **solo** con confirmación explícita; después comprobar `requests > 0` y la correlación de `dependencies` en el portal.

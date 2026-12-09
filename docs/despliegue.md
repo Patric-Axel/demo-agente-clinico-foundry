@@ -194,19 +194,32 @@ instrumentación automática, la app:
 - configura el distro `azure-monitor-opentelemetry` antes de crear Flask;
 - **fuerza** la instrumentación de Flask con `skip_dep_check` (el auto
   instrumentado por entry points puede omitirse por conflictos);
+- instrumenta la **instancia** con `FlaskInstrumentor().instrument_app(app)` al
+  final de `crear_app()`. `instrument()` sustituye `flask.Flask` por una
+  subclase, pero `consultorio.web` ya capturó la clase original al importarse:
+  sin este paso no se generaba el span de servidor y la tabla `requests`
+  quedaba vacía;
 - registra cada petición en `after_request` con `metodo`, `ruta`, `estado` y
   `duracion_ms`, y el chat deja `chat_atendido`/`chat_fallido` con su latencia.
   Nunca se registra el texto del paciente.
 
-En Azure se consulta con `az monitor app-insights query`: cada petición queda
-en `traces` como `peticion metodo=… ruta=… estado=… duracion_ms=…`, el chat en
+En Azure se consulta con `az monitor app-insights query`: cada petición aparece
+en `requests` (con `duration`, `resultCode` y `url`), su log de acceso en
+`traces` como `peticion metodo=… ruta=… estado=… duracion_ms=…`, el chat en
 `chat_atendido` (con longitud, nunca el texto) y las llamadas al modelo en
-`dependencies`. También se recogen `customMetrics` y `performanceCounters`. La
-cadena de conexión vive en Key Vault como `appinsights-connection-string`.
+`dependencies`, correlacionadas por el mismo `operation_Id`. También se recogen
+`customMetrics` y `performanceCounters`. La cadena de conexión vive en Key Vault
+como `appinsights-connection-string`.
 
-> El registro de acceso en `after_request` es la fuente fiable de latencia por
-> petición: no depende de que el auto-instrumentado de Flask detecte el WSGI del
-> contenedor. Por eso no se delega solo en la tabla `requests`.
+> Las vistas Overview, Performance y Failures del portal se alimentan de
+> `requests`; tras cada despliegue conviene comprobar que llega:
+>
+> ```kusto
+> requests | summarize n=count(), ultimo=max(timestamp)
+> ```
+>
+> El registro de acceso en `after_request` sigue siendo el respaldo: si el span
+> de servidor no se generara, la latencia por petición continuaría en `traces`.
 
 ## Base de conocimiento
 
