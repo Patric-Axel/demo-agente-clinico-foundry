@@ -1,8 +1,10 @@
 import os
 import secrets
+import time
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, g, jsonify, render_template, request
 
+from consultorio import telemetria
 from consultorio.datos.conexion import obtener_conexion
 from consultorio.datos.esquema import inicializar_base_datos
 from consultorio.web.sesion import csrf_token, csrf_valido, usuario_actual
@@ -84,6 +86,10 @@ def crear_app(config=None):
         }
 
     @app.before_request
+    def _iniciar_cronometro():
+        g.inicio_peticion = time.perf_counter()
+
+    @app.before_request
     def _proteger_csrf():
         if not app.config.get("CSRF_ENABLED", True):
             return None
@@ -108,6 +114,26 @@ def crear_app(config=None):
 
     @app.after_request
     def _cabeceras_seguridad(respuesta):
+        # Registro de acceso garantizado: aunque el auto-instrumentado de Flask
+        # falle, cada petición deja una traza con su latencia en Application
+        # Insights. Nunca se registra el cuerpo ni datos del paciente.
+        if telemetria.esta_activa() and not request.path.startswith(
+            "/estaticos/"
+        ):
+            inicio = getattr(g, "inicio_peticion", None)
+            duracion = (
+                round((time.perf_counter() - inicio) * 1000)
+                if inicio is not None
+                else -1
+            )
+            app.logger.info(
+                "peticion metodo=%s ruta=%s estado=%s duracion_ms=%s",
+                request.method,
+                request.path,
+                respuesta.status_code,
+                duracion,
+            )
+
         respuesta.headers.setdefault("X-Content-Type-Options", "nosniff")
         respuesta.headers.setdefault("X-Frame-Options", "DENY")
         respuesta.headers.setdefault("Referrer-Policy", "no-referrer")
