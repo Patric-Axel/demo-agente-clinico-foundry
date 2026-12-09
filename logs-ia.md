@@ -484,3 +484,26 @@ Cada nueva tarea añade una sección numerada al final del archivo.
 - **`.dockerignore`:** se añadió `docs/` para no incluir documentación ni diagramas en la imagen (no afecta a v6 ya desplegada).
 - **Sin cambios:** código, pruebas, `AGENTS.md`, credenciales y Azure.
 - **Verificación:** enlaces y estructura revisados; `ruff` y la suite se mantienen intactos.
+
+---
+
+## Tarea 24
+
+- **Fecha:** 2026-12-08
+- **Detalle de la tarea:** Guardar el cambio pendiente de `.gitignore` y fusionar la rama **`azure-final-v6`** en **`main`**, conservando todo el contenido de la rama final. La versión desplegada (`consultorio-v6`) no se toca.
+- **Prompt inicial:** «primero fusionar la rama azure-final-v6 a main. mantener todo lo de la rama azure-final-v6» y «confirmado guardar los ultimos cambios».
+- **Propuesta de la IA:** Commitear `.gitignore` en `azure-final-v6`; fusionar con `git merge --no-ff -X theirs` para resolver a favor de la rama final; verificar que `main` quede idéntico a `azure-final-v6`; ejecutar lint y suite; publicar `main` y comprobar el CI.
+- **Mi decisión:** Aprobado y ejecutado. `main` quedó con el árbol idéntico a `azure-final-v6`, con lint limpio, **249 pruebas OK** y CI en verde.
+
+### Bitácora de cambios
+
+#### R35 · `.gitignore`
+
+- **Cambio:** commit `74da523` (`chore: ignorar documents/ en git`), publicado en `azure-final-v6`.
+- **Nota:** `documents/` ya estaba rastreado; la línea de `.gitignore` no destrackea los PDFs existentes.
+
+#### R36 · Merge a `main`
+
+- **Merge:** commit `5328304` (`merge: integrar azure-final-v6 en main`), con `--no-ff -X theirs`.
+- **Verificación:** `git diff --name-status azure-final-v6 main` vacío y `ruff` + **249 pruebas OK**.
+- **Publicación:** `main` empujado a `origin` (`49e566a..5328304`); CI del commit `5328304` en `completed success`.
