@@ -1,0 +1,341 @@
+{% extends "base.html" %}
+
+{% block titulo %}Recepción · Consultorio Psicológico{% endblock %}
+{% block cuerpo_clase %}pagina-panel{% endblock %}
+
+{% block contenido %}
+<div class="panel-app">
+  <aside class="barra-lateral">
+    <a class="marca" href="{{ url_for('recepcion.panel') }}">
+      <svg viewBox="0 0 48 48" class="marca__simbolo" width="42" height="42" aria-hidden="true">
+        <circle cx="24" cy="24" r="22" fill="currentColor" opacity=".16"/>
+        <path d="M24 34c-6-3.6-10-7.4-10-12a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 4.6-4 8.4-10 12Z" fill="currentColor"/>
+      </svg>
+      <span class="marca__texto">
+        <strong>Alicia</strong>
+        <small>Recepción</small>
+      </span>
+    </a>
+
+    <nav class="nav-panel" aria-label="Secciones del panel">
+      <button type="button" class="nav-panel__item activo" data-seccion="pacientes">
+        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><circle cx="9" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 19c.5-3.2 2.7-5 6-5s5.5 1.8 6 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M16 7.5a3 3 0 0 1 0 5.8M18.5 19c-.3-2.1-1.2-3.6-2.7-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        Pacientes
+      </button>
+      <button type="button" class="nav-panel__item" data-seccion="doctores">
+        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><circle cx="12" cy="8" r="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 20c.6-3.6 3.2-5.6 7-5.6s6.4 2 7 5.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        Doctores
+      </button>
+      <button type="button" class="nav-panel__item" data-seccion="citas">
+        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 3v4M16 3v4M4 10h16M8 14h3M8 17h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        Citas
+      </button>
+    </nav>
+
+    <div class="barra-lateral__pie">
+      <div class="usuario-tarjeta">
+        <div class="avatar avatar--suave" aria-hidden="true">{{ usuario.nombre[0] | upper }}</div>
+        <div class="usuario-tarjeta__datos">
+          <strong>{{ usuario.nombre }}</strong>
+          <span>Recepcionista</span>
+        </div>
+      </div>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="boton-salir">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M14 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M10 12h10m0 0-3-3m3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Cerrar sesión
+        </button>
+      </form>
+    </div>
+  </aside>
+
+  <main class="panel-contenido">
+    <header class="panel-cabecera">
+      <div class="panel-cabecera__texto">
+        <p class="sobrelinea">Panel de recepción</p>
+        <h1 id="titulo-seccion">Pacientes</h1>
+        <p id="descripcion-seccion" class="texto-suave">
+          Consulta y acompaña a las personas registradas en el consultorio.
+        </p>
+      </div>
+      <button type="button" id="refrescar" class="boton boton--fantasma">
+        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M20 5v6h-6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Actualizar
+      </button>
+    </header>
+
+    <section class="estadisticas" aria-label="Resumen del consultorio">
+      <article class="estadistica estadistica--terracota">
+        <span class="estadistica__icono" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20"><circle cx="9" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 19c.5-3.2 2.7-5 6-5s5.5 1.8 6 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </span>
+        <div>
+          <strong id="stat-pacientes">—</strong>
+          <span>Pacientes</span>
+        </div>
+      </article>
+      <article class="estadistica estadistica--salvia">
+        <span class="estadistica__icono" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="8" r="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 20c.6-3.6 3.2-5.6 7-5.6s6.4 2 7 5.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </span>
+        <div>
+          <strong id="stat-doctores">—</strong>
+          <span>Doctores</span>
+        </div>
+      </article>
+      <article class="estadistica estadistica--miel">
+        <span class="estadistica__icono" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20"><rect x="4" y="5" width="16" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 3v4M16 3v4M4 10h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </span>
+        <div>
+          <strong id="stat-activas">—</strong>
+          <span>Citas activas</span>
+        </div>
+      </article>
+      <article class="estadistica estadistica--neutra">
+        <span class="estadistica__icono" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m8.5 8.5 7 7m0-7-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </span>
+        <div>
+          <strong id="stat-canceladas">—</strong>
+          <span>Canceladas</span>
+        </div>
+      </article>
+    </section>
+
+    <section id="seccion-pacientes" class="seccion" aria-labelledby="titulo-pacientes">
+      <div class="tarjeta">
+        <div class="tarjeta__cabecera">
+          <div>
+            <h2 id="titulo-pacientes">Pacientes registrados</h2>
+            <p class="texto-suave" id="resumen-pacientes">Cargando pacientes…</p>
+          </div>
+          <div class="buscador">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="m16 16 4 4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+            <input id="buscar-paciente" type="search" placeholder="Buscar por nombre, DNI o email" aria-label="Buscar paciente">
+          </div>
+        </div>
+        <div class="tabla-envoltura">
+          <table class="tabla">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Paciente</th>
+                <th>DNI</th>
+                <th>Teléfono</th>
+                <th>Email</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-pacientes"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="seccion-doctores" class="seccion" aria-labelledby="titulo-doctores" hidden>
+      <div class="tarjeta">
+        <div class="tarjeta__cabecera">
+          <div>
+            <h2 id="titulo-doctores">Equipo de especialistas</h2>
+            <p class="texto-suave" id="resumen-doctores">Cargando doctores…</p>
+          </div>
+          <button type="button" id="nuevo-doctor" class="boton boton--primario">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            Registrar doctor
+          </button>
+        </div>
+        <div class="tabla-envoltura">
+          <table class="tabla">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Nombre</th>
+                <th>Especialidad</th>
+                <th>Horario</th>
+                <th class="tabla__acciones-col">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-doctores"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="seccion-citas" class="seccion" aria-labelledby="titulo-citas" hidden>
+      <div class="tarjeta">
+        <div class="tarjeta__cabecera">
+          <div>
+            <h2 id="titulo-citas">Agenda de citas</h2>
+            <p class="texto-suave" id="resumen-citas">Cargando citas…</p>
+          </div>
+        </div>
+
+        <form id="filtros-citas" class="filtros" autocomplete="off">
+          <div class="campo">
+            <label for="filtro-fecha">Fecha</label>
+            <input id="filtro-fecha" name="fecha" type="date">
+          </div>
+          <div class="campo">
+            <label for="filtro-estado">Estado</label>
+            <select id="filtro-estado" name="estado">
+              <option value="">Todos</option>
+              <option value="reservado">Reservado</option>
+              <option value="confirmado">Confirmado</option>
+              <option value="cancelado">Cancelado</option>
+              <option value="expirado">Expirado</option>
+            </select>
+          </div>
+          <div class="campo">
+            <label for="filtro-doctor">Doctor</label>
+            <select id="filtro-doctor" name="doctor_id">
+              <option value="">Todos</option>
+            </select>
+          </div>
+          <div class="campo">
+            <label for="filtro-dni">DNI del paciente</label>
+            <input id="filtro-dni" name="dni" inputmode="numeric" maxlength="8"
+              pattern="[0-9]{8}" placeholder="8 dígitos">
+          </div>
+          <div class="filtros__acciones">
+            <button type="submit" class="boton boton--primario">
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="m16 16 4 4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+              Buscar
+            </button>
+            <button type="button" id="limpiar-filtros" class="boton boton--fantasma">
+              Limpiar
+            </button>
+          </div>
+        </form>
+
+        <div class="tabla-envoltura">
+          <table class="tabla">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Paciente</th>
+                <th>Doctor</th>
+                <th>Fecha</th>
+                <th>Hora</th>
+                <th>Estado</th>
+                <th class="tabla__acciones-col">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-citas"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<dialog id="dialogo-doctor" class="modal" aria-labelledby="titulo-dialogo-doctor">
+  <form id="form-doctor" class="modal__cuerpo">
+    <header class="modal__cabecera">
+      <div>
+        <p class="sobrelinea">Equipo médico</p>
+        <h2 id="titulo-dialogo-doctor">Registrar doctor</h2>
+      </div>
+      <button type="button" class="boton-icono" data-cerrar="dialogo-doctor"
+        aria-label="Cerrar">
+        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+
+    <input type="hidden" id="doctor-id" name="doctor_id">
+
+    <div class="campo">
+      <label for="doctor-nombre">Nombre completo</label>
+      <input id="doctor-nombre" name="nombre" placeholder="Ej. Elena Ruiz" required>
+    </div>
+    <div class="campo">
+      <label for="doctor-especialidad">Especialidad</label>
+      <input id="doctor-especialidad" name="especialidad"
+        placeholder="Ej. Psicología Educativa" required>
+    </div>
+    <div class="campo">
+      <label for="doctor-foto">Foto (opcional)</label>
+      <div class="campo-con-foto">
+        <img id="doctor-foto-preview" class="doctor-card__foto"
+          alt="Vista previa de la foto" hidden>
+        <input id="doctor-foto" name="foto" maxlength="120"
+          placeholder="Ej. elena-ruiz.jpg" autocomplete="off">
+      </div>
+      <p class="ayuda-campo">
+        Nombre del archivo dentro de <code>estaticos/doctores/</code>.
+        Si lo dejas vacío, la tarjeta muestra las iniciales.
+      </p>
+    </div>
+    <div class="formulario--rejilla">
+      <div class="campo">
+        <label for="doctor-inicio">Hora de inicio</label>
+        <input id="doctor-inicio" name="hora_inicio" type="time"
+          min="08:00" max="17:00" step="3600" required>
+      </div>
+      <div class="campo">
+        <label for="doctor-fin">Hora de fin</label>
+        <input id="doctor-fin" name="hora_fin" type="time"
+          min="09:00" max="18:00" step="3600" required>
+      </div>
+    </div>
+    <p class="ayuda-campo">
+      Las sesiones duran 45 minutos. El horario debe permitir al menos una sesión.
+    </p>
+
+    <p id="error-doctor" class="alerta alerta--error" role="alert" hidden></p>
+
+    <footer class="modal__acciones">
+      <button type="button" class="boton boton--fantasma" data-cerrar="dialogo-doctor">
+        Cancelar
+      </button>
+      <button type="submit" id="guardar-doctor" class="boton boton--primario">
+        Guardar doctor
+      </button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog id="dialogo-cancelar" class="modal" aria-labelledby="titulo-dialogo-cancelar">
+  <div class="modal__cuerpo">
+    <header class="modal__cabecera">
+      <div>
+        <p class="sobrelinea">Cancelación</p>
+        <h2 id="titulo-dialogo-cancelar">¿Cancelar esta cita?</h2>
+      </div>
+      <button type="button" class="boton-icono" data-cerrar="dialogo-cancelar"
+        aria-label="Cerrar">
+        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+
+    <div class="resumen-cancelacion">
+      <p><span>Paciente</span><strong id="cancelar-paciente">—</strong></p>
+      <p><span>Doctor</span><strong id="cancelar-doctor">—</strong></p>
+      <p><span>Fecha y hora</span><strong id="cancelar-fecha">—</strong></p>
+      <p><span>Cita</span><strong id="cancelar-id">—</strong></p>
+    </div>
+
+    <p class="nota-aviso">
+      La cita pasará a estado <strong>cancelado</strong> y el horario quedará
+      libre para otro paciente.
+    </p>
+
+    <p id="error-cancelar" class="alerta alerta--error" role="alert" hidden></p>
+
+    <footer class="modal__acciones">
+      <button type="button" class="boton boton--fantasma" data-cerrar="dialogo-cancelar">
+        Conservar cita
+      </button>
+      <button type="button" id="confirmar-cancelar" class="boton boton--peligro">
+        Sí, cancelar cita
+      </button>
+    </footer>
+  </div>
+</dialog>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='recepcion.js') }}"></script>
+{% endblock %}

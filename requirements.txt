@@ -1,0 +1,6 @@
+Flask>=3.0,<4
+openai>=1.66
+azure-communication-email>=1.1
+azure-search-documents>=11.6,<12
+azure-monitor-opentelemetry>=1.6
+gunicorn>=21; platform_system != "Windows"

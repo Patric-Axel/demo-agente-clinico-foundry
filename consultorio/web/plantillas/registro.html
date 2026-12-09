@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+
+{% block titulo %}Crear cuenta · Alicia{% endblock %}
+{% block cuerpo_clase %}pagina-acceso{% endblock %}
+
+{% block contenido %}
+<main class="acceso acceso--registro">
+  <section class="acceso__marca">
+    <header class="acceso__marca-top">
+      <a class="marca marca--clara" href="{{ url_for('auth.login') }}">
+        <svg viewBox="0 0 48 48" class="marca__simbolo" width="44" height="44" aria-hidden="true">
+          <circle cx="24" cy="24" r="22" fill="currentColor" opacity=".16"/>
+          <path d="M24 34c-6-3.6-10-7.4-10-12a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 4.6-4 8.4-10 12Z" fill="currentColor"/>
+        </svg>
+        <span class="marca__texto">
+          <strong>Alicia</strong>
+          <small>Consultorio Psicológico</small>
+        </span>
+      </a>
+    </header>
+
+    <div class="acceso__discurso">
+      <span class="pildora">Tu primer paso</span>
+      <h1>Crear una cuenta es el comienzo de tu bienestar.</h1>
+      <p>
+        Regístrate una sola vez y conversa con Alicia para encontrar el
+        especialista y el horario que mejor te acomoden.
+      </p>
+      <ul class="lista-beneficios">
+        <li>
+          <span class="lista-beneficios__icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16"><path d="m5 12 4 4 10-10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          Elige entre 10 especialistas del consultorio.
+        </li>
+        <li>
+          <span class="lista-beneficios__icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16"><path d="m5 12 4 4 10-10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          Reserva en línea y confirma en menos de 5 minutos.
+        </li>
+        <li>
+          <span class="lista-beneficios__icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16"><path d="m5 12 4 4 10-10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          Consulta y gestiona tus citas cuando quieras.
+        </li>
+      </ul>
+    </div>
+
+    <footer class="acceso__marca-pie">
+      <p>“Cuidarte también es una forma de avanzar.”</p>
+    </footer>
+
+    <div class="adorno adorno--1" aria-hidden="true"></div>
+    <div class="adorno adorno--2" aria-hidden="true"></div>
+    <div class="adorno adorno--3" aria-hidden="true"></div>
+  </section>
+
+  <section class="acceso__panel">
+    <div class="tarjeta-acceso tarjeta-acceso--ancha">
+      <p class="sobrelinea">Pacientes</p>
+      <h2>Crea tu cuenta</h2>
+      <p class="texto-suave">Solo necesitamos unos datos para acompañarte.</p>
+
+      {% if error %}
+      <div class="alerta alerta--error" role="alert">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v5M12 16.5v.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span>{{ error }}</span>
+      </div>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('auth.registro') }}" class="formulario formulario--rejilla">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="campo">
+          <label for="dni">DNI</label>
+          <input id="dni" name="dni" inputmode="numeric" pattern="[0-9]{8}"
+            maxlength="8" placeholder="8 dígitos" value="{{ datos.get('dni', '') }}"
+            autocomplete="username" required autofocus>
+        </div>
+
+        <div class="campo">
+          <label for="telefono">Teléfono</label>
+          <input id="telefono" name="telefono" inputmode="tel"
+            placeholder="Ej. 987 654 321" value="{{ datos.get('telefono', '') }}"
+            autocomplete="tel" required>
+        </div>
+
+        <div class="campo campo--ancho">
+          <label for="nombre">Nombre completo</label>
+          <input id="nombre" name="nombre" placeholder="Nombres y apellidos"
+            value="{{ datos.get('nombre', '') }}" autocomplete="name" required>
+        </div>
+
+        <div class="campo campo--ancho">
+          <label for="email">Correo electrónico</label>
+          <input id="email" name="email" type="email"
+            placeholder="tucorreo@ejemplo.com" value="{{ datos.get('email', '') }}"
+            autocomplete="email" required>
+        </div>
+
+        <div class="campo">
+          <label for="password">Contraseña</label>
+          <div class="campo-password">
+            <input id="password" name="password" type="password"
+              placeholder="Mínimo 8 caracteres" minlength="8"
+              autocomplete="new-password" required>
+            <button type="button" class="ver-password" data-objetivo="password"
+              aria-label="Mostrar contraseña" title="Mostrar contraseña">
+              <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="campo">
+          <label for="confirmacion">Repite la contraseña</label>
+          <div class="campo-password">
+            <input id="confirmacion" name="confirmacion" type="password"
+              placeholder="Confirma tu clave" minlength="8"
+              autocomplete="new-password" required>
+            <button type="button" class="ver-password" data-objetivo="confirmacion"
+              aria-label="Mostrar contraseña" title="Mostrar contraseña">
+              <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="campo campo--ancho">
+          <button type="submit" class="boton boton--primario boton--bloque">
+            Crear mi cuenta
+          </button>
+        </div>
+      </form>
+
+      <p class="pie-acceso">
+        ¿Ya tienes cuenta?
+        <a href="{{ url_for('auth.login') }}">Inicia sesión</a>
+      </p>
+    </div>
+
+    <p class="acceso__nota">
+      Al registrarte aceptas que tus datos se usen para gestionar tus citas.
+    </p>
+  </section>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='acceso.js') }}"></script>
+{% endblock %}

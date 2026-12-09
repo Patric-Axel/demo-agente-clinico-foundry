@@ -1,0 +1,15 @@
+{
+  "mcp": {
+    "servers": {
+      "azure-mcp": {
+        "type": "local",
+        "command": ["npx", "-y", "@azure/mcp@latest", "server", "start"],
+        "environment": {
+          "AZURE_TOKEN_CREDENTIALS": "AzureCliCredential",
+          "AZURE_SUBSCRIPTION_ID": "087c47f3-7d06-4256-bfc9-a342199949d8",
+          "AZURE_TENANT_ID": "894345e8-c3ec-4d30-a3df-f0b93ae3a8fa"
+        }
+      }
+    }
+  }
+}
