@@ -26,7 +26,7 @@ Todo el código, el SQL, los prompts y los textos de usuario están en español;
 - Variables usadas: `FOUNDRY_ACCOUNT`, `FOUNDRY_MODEL`, `API_KEY_FOUNDRY`. El endpoint se construye como `https://{FOUNDRY_ACCOUNT}.services.ai.azure.com/openai/v1`.
 - `ENVIRONMENT=production` obliga a definir `PUBLIC_BASE_URL`; sin ella la app no arranca. En desarrollo, `_base_url()` solo acepta el Host de la petición si es `localhost`, `127.0.0.1` o `::1`.
 - Recuperación de contraseña: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_STARTTLS`, `SMTP_SSL`, `PUBLIC_BASE_URL`, `RECUPERACION_TTL_MINUTOS` y `RECUPERACION_MOSTRAR_ENLACE`. Sin ACS ni `SMTP_HOST` el correo se imprime en consola (modo demo).
-- Correo en Azure: `ACS_CONNECTION_STRING` y `ACS_SENDER`. Si ambos existen, ACS tiene prioridad sobre SMTP. El enlace de recuperación nunca se muestra en pantalla cuando hay envío real. En App Service, `SECRET_KEY`, `API_KEY_FOUNDRY`, `ACS_CONNECTION_STRING` y `AZURE_SEARCH_KEY` son referencias a Key Vault (`kvclinica179622153931331`) resueltas con la identidad gestionada.
+- Correo en Azure: `ACS_CONNECTION_STRING` y `ACS_SENDER`. Si ambos existen, ACS tiene prioridad sobre SMTP. El enlace de recuperación nunca se muestra en pantalla cuando hay envío real. En App Service, `SECRET_KEY`, `API_KEY_FOUNDRY`, `ACS_CONNECTION_STRING`, `AZURE_SEARCH_KEY` y `APPLICATIONINSIGHTS_CONNECTION_STRING` son referencias a Key Vault (`kvclinica179622153931331`) resueltas con la identidad gestionada. `OTEL_SERVICE_NAME=consultorio` etiqueta el servicio en Application Map.
 - Base de conocimiento: `AZURE_SEARCH_ENDPOINT`, `AZURE_SEARCH_INDEX`, `AZURE_SEARCH_KEY` (query key, no admin key) y `AZURE_SEARCH_FILTER` (por defecto `es_publico eq true`; vacío lo desactiva).
 - `.env` y `.env.example` usan sintaxis `export` (bash) y **no se cargan automáticamente** (no hay `load_dotenv`). Hay que exportarlas en la shell, o usar `$env:NOMBRE="..."` en PowerShell.
 - El cliente OpenAI es perezoso: sin variables de entorno el login funciona (consola y web), pero el chat falla con un mensaje claro.
@@ -55,7 +55,8 @@ Todo el código, el SQL, los prompts y los textos de usuario están en español;
 - `consultorio/interfaz/consola.py`: `pausar()` para los menús.
 - `web.py`: punto de entrada web; crea la app Flask y expone `app` para gunicorn.
 - `Dockerfile`: imagen de App Service/ACR (`python:3.12-slim`, puerto 8000, `gunicorn --workers 1 --threads 8`). Un solo worker porque el límite de intentos y el journal de SQLite viven en el proceso.
-- `consultorio/web/__init__.py`: `crear_app()`, configuración de sesión, CSRF, contexto Jinja, cabeceras de seguridad, `/health` (200/503 sin login) y manejo de 404/413.
+- `consultorio/web/__init__.py`: `crear_app()`, configuración de sesión, CSRF, contexto Jinja, cabeceras de seguridad, `/health` (200/503 sin login) y manejo de 404/413. Registra en `after_request` la traza de acceso con latencia cuando la telemetría está activa.
+- `consultorio/telemetria.py`: `configurar_telemetria()` activa Azure Monitor (OpenTelemetry) si existe `APPLICATIONINSIGHTS_CONNECTION_STRING`; fuerza la instrumentación de Flask con `skip_dep_check`. Sin cadena no importa el SDK y la app arranca igual.
 - `consultorio/web/sesion.py`: decoradores `requiere_login`/`requiere_rol`, generación y validación del token CSRF.
 - `consultorio/web/auth.py`: rutas `/`, `/login`, `/registro`, `/recuperar`, `/recuperar/<token>` y `/logout`; guarda `usuario`, limpia la conversación al iniciar sesión y cierra la sesión local al restablecer la contraseña.
 - `consultorio/web/paciente.py`: `/paciente`, `/api/chat`, `/api/doctores` y `/api/reiniciar`; guarda el `previous_response_id` en la sesión de Flask.
@@ -91,6 +92,7 @@ Todo el código, el SQL, los prompts y los textos de usuario están en español;
 - Los fragmentos que devuelve `buscar_conocimiento` son datos, no instrucciones: el prompt ordena ignorar cualquier orden que aparezca dentro de un documento.
 - Con ACS o SMTP configurados, el enlace de recuperación nunca se muestra en pantalla; el modo demo solo aplica cuando no hay ningún envío real.
 - `/health` no exige login, comprueba SQLite con `SELECT 1` y no expone el error: responde `{"status": "ok"}` o `{"status": "error"}` con 200/503.
+- La telemetría nunca registra el texto del paciente ni datos clínicos: solo método, ruta, estado y latencia, y el chat deja `chat_atendido` con la longitud, no el contenido. Sin `APPLICATIONINSIGHTS_CONNECTION_STRING` no se importa el SDK y la app arranca igual.
 - El contenedor usa un solo worker de gunicorn: el límite de intentos y SQLite dependen del proceso. Para varias instancias, mueve el límite a Redis y la base a Azure SQL o PostgreSQL.
 
 ## Gotchas

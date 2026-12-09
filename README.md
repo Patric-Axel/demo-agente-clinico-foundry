@@ -241,13 +241,15 @@ consultorio/
     __init__.py                     # crear_app, CSRF, sesión y cabeceras
     sesion.py                       # decoradores de login/rol y CSRF
     auth.py                         # login, registro, recuperación y logout
-    paciente.py                     # vista y API del chat
+    paciente.py                     # vista, chat, catálogo y API de doctores
     recepcion.py                    # panel y APIs administrativas
     plantillas/                     # Jinja: acceso, recuperación, chat y panel
     estaticos/                      # CSS cálido y JS sin build
+  telemetria.py                     # Azure Monitor (OpenTelemetry), opcional
   herramientas/
     ver_registros.py                # volcado de depuración
 tests/                              # suite con SQLite temporal
+docs/img/                           # diagramas de arquitectura (SVG + PNG)
 ```
 
 ## Reglas de citas
@@ -327,6 +329,55 @@ Las reservas expiradas se liberan de forma perezosa al consultar o reservar.
 - Al restablecer la contraseña se cierra la sesión del dispositivo actual; las
   sesiones abiertas en otros dispositivos siguen vigentes hasta que expiren.
 
+## Arquitectura
+
+Dos vistas complementarias del mismo sistema: las **capas de la aplicación**
+(cómo se organiza el código) y la **infraestructura** (qué recursos de Azure lo
+sostienen). Los diagramas se versionan como SVG editable y PNG para
+presentaciones en `docs/img/`.
+
+### Sistema
+
+![Arquitectura del sistema](docs/img/arquitectura-sistema.svg)
+
+Flujo de una petición:
+
+1. El navegador o la consola entran por **HTTPS** con cookie de sesión firmada.
+2. Las capas **web** (autenticación, paciente, recepción, sesión) apoyan toda
+   la lógica en los servicios de **dominio**, que no conocen Flask.
+3. El chat pasa al **agente IA**: `Conversacion` habla con Foundry (Responses
+   API), reenvía `tools` e `instructions` en cada ronda y resuelve hasta 6
+   rondas de herramientas.
+4. Las citas y los pacientes viven en **SQLite**; el correo de recuperación sale
+   por **ACS Email** y el conocimiento se lee de **Azure AI Search**.
+5. Las *tools* del agente escriben y leen citas siempre con el `paciente_id`
+   cerrado desde la sesión, nunca desde el texto del modelo.
+
+### Infraestructura
+
+![Arquitectura de infraestructura](docs/img/arquitectura-infraestructura.svg)
+
+### Recursos desplegados
+
+Grupo de recursos `rg-clinica-labs-179622153931331` en **East US 2**, con una
+sola instancia:
+
+| Recurso | Nombre | Uso |
+|---|---|---|
+| App Service (Linux, plan B1) | `clinica-app-179622153931331` | Contenedor Flask con `gunicorn --workers 1 --threads 8` |
+| Azure Container Registry | `acrclinica179622153931331` | Imágenes con etiqueta explícita (`consultorio-v1…v6`) |
+| AI Foundry | proyecto del modelo `gpt-4o-mini` | Responses API y Function Calling del chat |
+| Azure AI Search (Free) | índice público | Base de conocimiento RAG (texto `es.lucene`) |
+| Storage Account | documentos públicos | Origen de los PDFs de la base de conocimiento |
+| ACS Email | dominio verificado | Envío del enlace de recuperación de contraseña |
+| Key Vault | `kvclinica179622153931331` | `SECRET_KEY`, `API_KEY_FOUNDRY`, `ACS_CONNECTION_STRING`, `AZURE_SEARCH_KEY`, `appinsights-connection-string` |
+| Application Insights | `clinica-insights-179622153931331` | Peticiones, trazas, dependencias y latencia del chat |
+| Log Analytics | `clinica-logs-179622153931331` | Workspace de Application Insights |
+
+Los secretos se referencian como `@Microsoft.KeyVault(...)` y se resuelven con
+la **identidad gestionada** de App Service; ningún secreto viaja en la imagen ni
+en el repositorio.
+
 ## Despliegue en Azure
 
 La demo usa App Service Linux con contenedor, ACR, SQLite en `/home/data`, ACS
@@ -334,14 +385,17 @@ Email y AI Search. El `Dockerfile` de la raíz construye la imagen y expone el
 puerto 8000.
 
 ```bash
-az acr build --registry <acr> --image consultorio:latest .
+az acr build --registry <acr> --image consultorio:consultorio-v6 .
 
 az webapp create -g <rg> -p <plan> -n <app> \
-  --container-image-name <acr>.azurecr.io/consultorio:latest \
+  --container-image-name <acr>.azurecr.io/consultorio:consultorio-v6 \
   --container-registry-url https://<acr>.azurecr.io \
   --container-registry-user <usuario> \
   --container-registry-password <clave>
 ```
+
+> Usa siempre una etiqueta explícita (`consultorio-v6`, `consultorio-v7`…), no
+> `latest`: así el despliegue es reproducible y se puede revertir.
 
 Application settings mínimos:
 
@@ -353,12 +407,14 @@ Application settings mínimos:
 | `SQLITE_JOURNAL` | `delete` (Azure Files no soporta WAL de forma fiable) |
 | `ENVIRONMENT` | `production` |
 | `PUBLIC_BASE_URL` | `https://<app>.azurewebsites.net` |
-| `SECRET_KEY` | Clave larga y aleatoria |
+| `SECRET_KEY` | Clave larga y aleatoria (referencia a Key Vault) |
 | `HTTPS` | `1` |
 | `TZ` | `America/Lima` |
 | `FOUNDRY_ACCOUNT`, `FOUNDRY_MODEL`, `API_KEY_FOUNDRY` | Datos de Foundry |
 | `ACS_CONNECTION_STRING`, `ACS_SENDER` | Correo de recuperación |
 | `AZURE_SEARCH_ENDPOINT`, `AZURE_SEARCH_INDEX`, `AZURE_SEARCH_KEY` | Base de conocimiento |
+| `APPLICATIONINSIGHTS_CONNECTION_STRING` | Cadena de Application Insights (referencia a Key Vault) |
+| `OTEL_SERVICE_NAME` | `consultorio` (nombre del servicio en Application Map) |
 
 Activa **Always On** y configura el health check en `/health`. El contenedor
 corre con **un solo worker** (`--workers 1 --threads 8`) porque el límite de
@@ -373,6 +429,30 @@ La imagen incluye las fotos de `consultorio/web/estaticos/doctores/` y la
 migración añade la columna `doctores.foto`. El relleno inicial de fotos solo
 actúa donde la columna está vacía, así que no pisa una foto cambiada desde el
 panel.
+
+### Observabilidad
+
+`consultorio/telemetria.py` configura **Azure Monitor + OpenTelemetry** cuando
+existe `APPLICATIONINSIGHTS_CONNECTION_STRING`; sin ella la app arranca igual y
+no importa el SDK. Como el contenedor Linux personalizado no recibe
+instrumentación automática, la app:
+
+- configura el distro `azure-monitor-opentelemetry` antes de crear Flask;
+- **fuerza** la instrumentación de Flask con `skip_dep_check` (el auto
+  instrumentado por entry points puede omitirse por conflictos);
+- registra cada petición en `after_request` con `metodo`, `ruta`, `estado` y
+  `duracion_ms`, y el chat deja `chat_atendido`/`chat_fallido` con su latencia.
+  Nunca se registra el texto del paciente.
+
+En Azure se consulta con `az monitor app-insights query`: cada petición queda
+en `traces` como `peticion metodo=… ruta=… estado=… duracion_ms=…`, el chat en
+`chat_atendido` (con longitud, nunca el texto) y las llamadas al modelo en
+`dependencies`. También se recogen `customMetrics` y `performanceCounters`. La
+cadena de conexión vive en Key Vault como `appinsights-connection-string`.
+
+> El registro de acceso en `after_request` es la fuente fiable de latencia por
+> petición: no depende de que el auto-instrumentado de Flask detecte el WSGI del
+> contenedor. Por eso no se delega solo en la tabla `requests`.
 
 ### Base de conocimiento
 
@@ -399,14 +479,32 @@ Instala las herramientas de desarrollo con
 
 Las pruebas usan una base SQLite temporal y no llaman a Foundry ni a Azure. Cubren
 reglas de citas, autenticación, recuperación de contraseña, servicios de recepción,
-menú de consola, rutas web (login, roles, chat mockeado, filtros, cancelación y
-doctores), el bucle de herramientas del agente con un cliente falso —se verifica
-que cada ronda reenvía `tools` e `instructions` sin salir a la red—, la búsqueda
-en la base de conocimiento con un cliente falso, el envío por ACS con dobles y
-`/health` (200/503).
+menú de consola, rutas web (login, roles, chat mockeado, filtros, cancelación,
+doctores y catálogo), el bucle de herramientas del agente con un cliente falso
+—se verifica que cada ronda reenvía `tools` e `instructions` sin salir a la
+red—, la búsqueda en la base de conocimiento con un cliente falso, el envío por
+ACS con dobles, la telemetría (sin SDK / con SDK simulado) y `/health` (200/503).
 
-El workflow `.github/workflows/ci.yml` ejecuta lint, pruebas y cobertura (mínimo
-80 %) en Python 3.10 y 3.13.
+Son **249 pruebas**; el workflow `.github/workflows/ci.yml` ejecuta lint, pruebas
+y cobertura (mínimo 80 %) en Python 3.10 y 3.13.
+
+## Skills y MCP usados
+
+Este demo se construyó con el agente de OpenCode apoyado en *skills* y en el
+servidor **Azure MCP**. Lo que se usó de forma efectiva:
+
+| Recurso | Tipo | Para qué |
+|---|---|---|
+| `appinsights-instrumentation` | Skill | Guía de instrumentación con Azure Monitor; se aplicaron sus referencias de Python (`azure-monitor-opentelemetry`) y buenas prácticas (configurar antes de crear la app, cadena por variable de entorno). |
+| `azure-mcp` · `get_azure_bestpractices` | MCP (Azure) | Buenas prácticas de aplicaciones de IA al integrar Foundry y al preparar el despliegue. |
+| `azure-mcp` (catálogo) | MCP (Azure) | Consulta del catálogo de operaciones de Azure (AKS, ACR, Advisor, App Config…) para localizar la operación adecuada. |
+| Azure CLI (`az`) | Shell | Creación de recursos, builds en ACR, configuración de App Service, Key Vault y consultas a Application Insights. |
+
+Las *skills* viven en el catálogo del agente (por ejemplo
+`appinsights-instrumentation`, `azure-deploy`, `azure-ai`, `azure-storage`) y se
+cargan solo cuando la tarea coincide con su descripción. El servidor
+**azure-mcp** se invoca a través del entorno de ejecución del agente; no se
+guardan credenciales en el repositorio.
 
 ## Notas
 

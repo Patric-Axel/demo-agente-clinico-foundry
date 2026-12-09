@@ -415,3 +415,34 @@ Cada nueva tarea añade una sección numerada al final del archivo.
 - **Hallazgo:** el panel mostraba las fotos del catálogo, pero la tabla de recepción no, porque `/api/recepcion/doctores` usa `listar_doctores()`, que no devolvía `foto`.
 - **Cambio:** `listar_doctores()` incluye ahora `foto` (también la recibe la tool del agente, sin efectos) y la tabla pinta una miniatura de 34 px.
 - **Verificación:** `/api/recepcion/doctores` devuelve 10 doctores con `foto`; la suite sigue en 244 pruebas.
+
+---
+
+## Tarea 22
+
+- **Fecha:** 2026-12-09
+- **Detalle de la tarea:** Cerrar el demo: activar **Application Insights**, documentar los *skills* y los **MCP** usados, y completar los dos diagramas de arquitectura (sistema e infraestructura) con su documentación de recursos en el `README.md`. Al final, push y cierre.
+- **Prompt inicial:** «terminamos activando applications insights, documentamos los skills usados y los mcp usados. y tambien con lo pendiente, los 2 diagramas. realizo el push y damos por finalizado el demo».
+- **Propuesta de la IA:** Crear un workspace de Log Analytics y un recurso de Application Insights; guardar la cadena de conexión en Key Vault y referenciarla desde App Service; añadir `consultorio/telemetria.py` con Azure Monitor/OpenTelemetry, forzar la instrumentación de Flask y registrar cada petición en `after_request` con latencia. Para los diagramas, hacer SVG a mano (para no deformar nombres) y exportar PNG con Chrome headless. Documentar skills/MCP y los recursos en el README.
+- **Mi decisión:** Aprobado y ejecutado. La app envía a Application Insights trazas de acceso, dependencias (Foundry), métricas y contadores; los diagramas se versionan en `docs/img/` como SVG + PNG. Suite final en **249 pruebas**.
+
+### Bitácora de cambios
+
+#### R27 · Application Insights
+
+- **Recursos:** workspace `clinica-logs-179622153931331` y componente `clinica-insights-179622153931331` (web), en `rg-clinica-labs-179622153931331`.
+- **Secreto:** `appinsights-connection-string` en `kvclinica179622153931331`; App Service usa `APPLICATIONINSIGHTS_CONNECTION_STRING=@Microsoft.KeyVault(...)` y `OTEL_SERVICE_NAME=consultorio`.
+- **Hallazgo:** el auto-instrumentado de Flask no generaba la tabla `requests` dentro del contenedor con gunicorn. Se fuerza `FlaskInstrumentor().instrument(skip_dep_check=True)` y, sobre todo, se registra cada petición en `after_request` como traza `peticion metodo=… ruta=… estado=… duracion_ms=…`.
+- **Verificación:** en `traces` aparecen `/health`, `/login`, `/api/doctores`, `/api/chat` (7871 ms) y `chat_atendido duracion_ms=7865 longitud=31`; en `dependencies` las llamadas al modelo; también `customMetrics` y `performanceCounters`.
+
+#### R28 · Diagramas de arquitectura
+
+- **Archivos:** `docs/img/arquitectura-sistema.svg` y `docs/img/arquitectura-infraestructura.svg`, con su PNG exportado (2×) usando Chrome headless.
+- **Contenido:** el de sistema muestra clientes → web → dominio → agente IA → servicios de Azure y los 5 flujos numerados; el de infraestructura muestra el grupo de recursos, App Service B1, ACR, Key Vault, Foundry, AI Search, Storage, ACS Email, Application Insights y Log Analytics.
+- **Verificación:** revisión visual de ambos PNG; se corrigió el ruteo de flechas que cruzaban las cajas de ACR e IA.
+
+#### R29 · Documentación
+
+- **README:** nuevas secciones **Arquitectura** (sistema e infraestructura con imágenes), **Recursos desplegados** (tabla), **Observabilidad** y **Skills y MCP usados**; se actualizó la tabla de variables con Application Insights.
+- **AGENTS.md:** se añadió `consultorio/telemetria.py`, la regla de privacidad de la telemetría y las variables de App Insights (114 líneas, bajo el máximo de 120).
+- **Skills/MCP documentados:** skill `appinsights-instrumentation` (y sus referencias de Python), `azure-mcp` (`get_azure_bestpractices`), el catálogo de Azure MCP y Azure CLI.

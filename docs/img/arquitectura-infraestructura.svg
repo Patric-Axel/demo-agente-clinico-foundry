@@ -169,6 +169,6 @@
 
   <!-- Pie -->
   <g font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#7c6a5f">
-    <text x="60" y="872">CI/CD: GitHub Actions ejecuta ruff, la suite (248 pruebas) y build en ACR; el despliegue fija la etiqueta de imagen explícita.</text>
+    <text x="60" y="872">CI/CD: GitHub Actions ejecuta ruff, la suite (249 pruebas) y build en ACR; el despliegue fija la etiqueta de imagen explícita.</text>
   </g>
 </svg>
