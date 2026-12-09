@@ -10,3 +10,5 @@ consultorio.db-shm
 .coverage
 .ruff_cache/
 htmlcov/
+
+documents/
