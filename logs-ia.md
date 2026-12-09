@@ -446,3 +446,41 @@ Cada nueva tarea añade una sección numerada al final del archivo.
 - **README:** nuevas secciones **Arquitectura** (sistema e infraestructura con imágenes), **Recursos desplegados** (tabla), **Observabilidad** y **Skills y MCP usados**; se actualizó la tabla de variables con Application Insights.
 - **AGENTS.md:** se añadió `consultorio/telemetria.py`, la regla de privacidad de la telemetría y las variables de App Insights (114 líneas, bajo el máximo de 120).
 - **Skills/MCP documentados:** skill `appinsights-instrumentation` (y sus referencias de Python), `azure-mcp` (`get_azure_bestpractices`), el catálogo de Azure MCP y Azure CLI.
+
+---
+
+## Tarea 23
+
+- **Fecha:** 2026-12-08
+- **Detalle de la tarea:** Ordenar el proyecto y la documentación sin tocar la versión desplegada: mantener **v6** y el proyecto Alicia cerrados, no modificar `AGENTS.md`, incorporar la skill usada y dividir el `README.md` (más de 300 líneas) en documentos temáticos. Añadir un documento sobre cómo se usó la IA, las herramientas, si se aplicó TDD/ODD/SDD, y el uso de hooks, agents y MCP.
+- **Prompt inicial:** «mantendremos la v6 como está, vamos a mantener el cerrado el proyecto alicia por ahora. lo que nos queda es ordenar el proyecto y ordenar la documentación no vamos a tocar AGENTS.md, vas agregar la skill.md que usaste. vas a separar el readme ya que contiene mas de 300 lineas. y en ese archivo colocaremos cómo use la IA, las herramientas usadas, si use TDD, ODD Y SDD. si use hooks, agents, mcps».
+- **Propuesta de la IA:** Dejar el `README.md` como página de entrada (qué es, funcionalidades, stack, inicio rápido, mapa y enlaces) y repartir el contenido en `docs/`: arquitectura, uso, despliegue, desarrollo, cómo se usó la IA y skills. Copiar la skill `appinsights-instrumentation` (MIT) a `docs/skills/`. No mover código ni modificar Azure.
+- **Mi decisión:** Aprobado. **SDD = Spec-Driven Development** y el alcance es **solo documentación**. Sin build ni despliegue: `consultorio-v6` sigue intacta.
+
+### Bitácora de cambios
+
+#### R30 · README delgado
+
+- **Cambio:** `README.md` pasó de 522 a **126 líneas**. Conserva intro, funcionalidades, stack, requisitos, inicio rápido, mapa del proyecto, enlaces y notas; el detalle vive en `docs/`.
+- **Verificación:** todos los enlaces relativos apuntan a archivos existentes y los diagramas siguen en `docs/img/`.
+
+#### R31 · Documentos temáticos
+
+- **Archivos:** `docs/arquitectura.md` (diagramas, flujos y tabla de recursos), `docs/uso.md` (pacientes, catálogo, recuperación, recepción y diseño), `docs/despliegue.md` (variables, Key Vault, ACR, `/health` y observabilidad), `docs/desarrollo.md` (estructura, reglas de citas, seguridad y pruebas).
+- **Contenido:** se movió sin reescribir la información técnica, ajustando rutas de imágenes a `img/`.
+
+#### R32 · Cómo se usó la IA
+
+- **Archivo:** `docs/como-use-la-ia.md`.
+- **Contenido:** herramientas del agente, skill `appinsights-instrumentation`, MCP `azure-mcp`, ausencia de subagentes y hooks; **TDD** pragmático, **ODD** con resultados verificables y **SDD** (Spec-Driven) con `AGENTS.md` como especificación; límites encontrados (tabla `requests`, despliegue manual, persistencia de fotos).
+
+#### R33 · Skill versionada
+
+- **Archivo:** `docs/skills.md` y copia en `docs/skills/appinsights-instrumentation/` (`SKILL.md`, `references/`, `LICENSE.txt`; Microsoft, MIT, v1.2.2).
+- **Motivo:** dejar en el repositorio la guía exacta que se usó para instrumentar Application Insights.
+
+#### R34 · Orden y verificación
+
+- **`.dockerignore`:** se añadió `docs/` para no incluir documentación ni diagramas en la imagen (no afecta a v6 ya desplegada).
+- **Sin cambios:** código, pruebas, `AGENTS.md`, credenciales y Azure.
+- **Verificación:** enlaces y estructura revisados; `ruff` y la suite se mantienen intactos.
