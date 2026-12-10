@@ -220,4 +220,8 @@ def crear_app(config=None):
     app.register_blueprint(bp_paciente)
     app.register_blueprint(bp_recepcion)
 
+    # Con la instancia ya creada se genera el span de servidor que Azure
+    # Monitor convierte en la tabla `requests`. Sin telemetría no hace nada.
+    telemetria.instrumentar_app(app)
+
     return app

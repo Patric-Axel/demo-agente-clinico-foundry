@@ -507,3 +507,89 @@ Cada nueva tarea añade una sección numerada al final del archivo.
 - **Merge:** commit `5328304` (`merge: integrar azure-final-v6 en main`), con `--no-ff -X theirs`.
 - **Verificación:** `git diff --name-status azure-final-v6 main` vacío y `ruff` + **249 pruebas OK**.
 - **Publicación:** `main` empujado a `origin` (`49e566a..5328304`); CI del commit `5328304` en `completed success`.
+
+---
+
+## Tarea 25
+
+- **Fecha:** 2026-12-08
+- **Detalle de la tarea:** Corregir la telemetría para que Application Insights reciba la tabla `requests`, que seguía vacía aunque el resto de tablas sí llegaba. Sin construir ni desplegar una imagen nueva.
+- **Prompt inicial:** «aprobado al finalizar realizar el push en la rama con mi autoria luego yo hare el PR manual a main desde github.»
+- **Propuesta de la IA:** Instrumentar la **instancia** real de Flask con `FlaskInstrumentor().instrument_app(app)` al final de `crear_app()`; cubrirlo con pruebas (una de ellas con exportador en memoria) y documentarlo.
+- **Mi decisión:** Aprobado. Se implementa, se prueba y se publica en `azure-final-v6` con mi autoría; el PR a `main` lo haré yo desde GitHub. **No** se construye ni se despliega nada sin nueva confirmación.
+
+### Bitácora de cambios
+
+#### R37 · Causa raíz
+
+- **Diagnóstico:** `web.py` importa `consultorio.web` (y con él `flask.Flask`) antes de llamar a `configurar_telemetria()`. `instrument()` cambia `flask.Flask` por una subclase instrumentada, pero `crear_app()` usa la referencia capturada al importar, así que la app nace **sin** span de servidor.
+- **Evidencia:** en 7 días, `requests` = 0 y `exceptions` = 0, mientras `traces` = 153, `dependencies` = 32, `performanceCounters` = 480 y `customMetrics` = 23; en las dependencias de Foundry se cumple `operation_Id == operation_ParentId` (traza raíz sin petición padre).
+- **Descartado:** no era conexión, ni Key Vault, ni muestreo: el SDK sí exportaba.
+
+#### R38 · Código
+
+- **`consultorio/telemetria.py`:** nueva `instrumentar_app(app)`; solo actúa con `_ACTIVA`, es idempotente y un `try/except` evita que la telemetría tumbe el arranque. `_instrumentar_flask` comprueba `_is_instrumented_by_opentelemetry` para no repetir el aviso del distro.
+- **`consultorio/web/__init__.py`:** `telemetria.instrumentar_app(app)` al final de `crear_app()`, con la instancia ya creada.
+- **`web.py`:** solo se actualiza el comentario del arranque; el orden no cambia.
+- **Sin cambios:** `AGENTS.md`, reglas de negocio, rutas, plantillas y esquema.
+
+#### R39 · Pruebas y verificación
+
+- **`tests/test_telemetria.py`:** 7 pruebas nuevas: sin telemetría no instrumenta, instrumenta la instancia recibida, un fallo no propaga, `crear_app` instrumenta su instancia, la clase se fuerza solo si el distro no lo hizo, y una prueba **real** con `InMemorySpanExporter` que exige **un solo** span `SERVER` para `/health`.
+- **Verificación manual:** simulando el arranque de producción (mismo orden de imports que `web.py`, distro real y exportador en memoria) → `configurar_telemetria()=True`, app instrumentada, `/health` 200 y **1 span** `SERVER` `GET /health` con `http.status_code=200`; sin spans duplicados.
+- **Limitación:** la tabla `requests` en Azure solo se puede confirmar tras desplegar la nueva imagen.
+
+#### R40 · Documentación y validación
+
+- **`docs/despliegue.md`:** se documenta la instrumentación por instancia, la consulta `requests | summarize n=count(), ultimo=max(timestamp)` y el log de acceso como respaldo.
+- **`docs/como-use-la-ia.md`:** el límite de `requests` queda descrito con su causa y su corrección reales.
+- **Resultado:** `ruff` limpio, **256 pruebas OK** y cobertura total **86 %**.
+- **Pendiente:** construir `consultorio-v7`, repuntar la Web App y reiniciar **solo** con confirmación explícita; después comprobar `requests > 0` y la correlación de `dependencies` en el portal.
+
+---
+
+## Tarea 26
+
+- **Fecha:** 2026-12-09
+- **Detalle de la tarea:** Ejecutar el despliegue que quedó pendiente en la Tarea 25 (build de `consultorio-v7`, repunte de la Web App, reinicio) y cerrar la tarea con el resultado **real** de Application Insights, no con el de las pruebas locales.
+- **Prompt inicial:** «ejecutar y cerrar la tarea 25 con el resultado real».
+- **Propuesta de la IA:** Medir la línea base en producción, reconstruir `consultorio-v7` desde `HEAD` (`0ed25a2`), repuntar y reiniciar la Web App, validar `/health`, generar tráfico real (incluido un chat completo contra Foundry) y comprobar `requests` y la correlación `dependencies` → `requests`.
+- **Mi decisión:** Aprobado y ejecutado. La tabla `requests` pasó de **0** a **21** eventos, y las dependencias de Foundry y AI Search ya cuelgan de la petición `POST /api/chat`.
+
+### Bitácora de cambios
+
+#### R41 · Línea base
+
+- **Antes del despliegue:** `requests | summarize n=count(), ultimo=max(timestamp)` → `n=0`, `ultimo=null`, con `clinica-app` aún en `consultorio-v6`.
+- **Lectura:** el fallo no era de cuota ni de muestreo; la app desplegada seguía sin span de servidor.
+
+#### R42 · Build
+
+- **Primer intento:** `az acr build -r acrclinica179622153931331 -t consultorio:consultorio-v7 .` abortó en el **cliente** con `UnicodeEncodeError: 'charmap' codec can't encode characters` al imprimir logs con acentos (consola Windows en cp1252). **No** fue un fallo del Dockerfile: el run `ch9` terminó `Succeeded` en Azure.
+- **Reintento:** mismo comando con `PYTHONIOENCODING=utf-8` y `--no-logs` → run `cha`, `Succeeded` en 52 s.
+- **Etiqueta:** `consultorio:consultorio-v7` → digest `sha256:9286e5f0…1f65ce9bfb75388e4`. Ya existía un run `ch8` (2026-12-09T04:33Z) posterior al commit del arreglo; se reconstruyó igualmente desde `HEAD` para que el digest corresponda al árbol limpio.
+
+#### R43 · Despliegue y arranque
+
+- **Repunte:** `az webapp config container set` → `linuxFxVersion = DOCKER|acrclinica179622153931331.azurecr.io/consultorio:consultorio-v7`.
+- **Reinicio:** `az webapp restart`; estado `Running`.
+- **Arranque:** `/health` → `200` con `{"status":"ok"}`. Los `.env`/app settings y Key Vault no se tocaron.
+
+#### R44 · Resultado real en Application Insights
+
+- **Peticiones:** `requests` → **21** eventos entre `00:42:46Z` y `00:46:46Z`, con `operation_ParentId` poblado en el 100 %.
+- **Único `success=false`:** `GET /robots933456.txt` → `404` sobre `169.254.129.3:8000`, que es la sonda de la plataforma, no un fallo de la app.
+- **Correlación cerrada:** la petición `POST /api/chat` (`id=20c46bd3eb6d0f78`, `operation_Id=886fa4fc…`) es el padre de `POST /openai/v1/responses` (→ `clinica-foundry-179622153931331.services.ai.azure.com`), `SearchClient.search` y `DocumentsOperations.search_post`, todas con `operation_Id=886fa4fc…` y `operation_ParentId=20c46bd3eb6d0f78`. Antes del arreglo esas dependencias tenían `operation_Id == operation_ParentId`.
+- **Prueba funcional:** chat real por HTTP (registro, login y `/api/chat`) que devolvió `200` con respuesta del agente basada en la base de conocimiento, lo que además confirma que Foundry y AI Search siguen operativos tras el despliegue.
+- **Dato de prueba:** se creó la cuenta `79999999` / `paciente.prueba.telemetria@example.com` en la BD de Azure solo para generar la traza. Queda registrada aquí por si se quiere borrar.
+
+#### R45 · Documentación
+
+- **`README.md` y `docs/despliegue.md`:** los comandos de ejemplo pasan de `consultorio-v6` a `consultorio-v7`, la etiqueta que corre de verdad.
+- **`docs/despliegue.md`:** se sustituye `show-manifests` (obsoleto) por `acr manifest list-metadata` y se documenta el `UnicodeEncodeError` de Windows con la receta `PYTHONIOENCODING=utf-8` + `--no-logs` + `az acr task list-runs`.
+- **Sin cambios:** código de la app, pruebas, `AGENTS.md` y variables de entorno.
+
+#### R46 · Cierre
+
+- **Tarea 25 cerrada** con verificación en producción: `requests > 0` y correlación de dependencias correcta.
+- **Rollback disponible:** `consultorio-v6` sigue inmutable en ACR (`sha256:1af520cd…`); revertir es repuntar la etiqueta y reiniciar.

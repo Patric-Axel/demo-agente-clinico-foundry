@@ -27,11 +27,44 @@ def _instrumentar_flask():
 
     El distro carga los instrumentadores por entry points y, si detecta un
     conflicto de dependencias, se salta Flask en silencio. Aquí se fuerza la
-    instrumentación con `skip_dep_check`; es idempotente.
+    instrumentación con `skip_dep_check`; es idempotente. Solo cubre las
+    apps que se creen con `flask.Flask` después de esta llamada: la clase ya
+    importada por `consultorio.web` no cambia (ver `instrumentar_app`).
     """
     from opentelemetry.instrumentation.flask import FlaskInstrumentor
 
-    FlaskInstrumentor().instrument(skip_dep_check=True)
+    instrumentador = FlaskInstrumentor()
+    if not getattr(
+        instrumentador, "_is_instrumented_by_opentelemetry", False
+    ):
+        instrumentador.instrument(skip_dep_check=True)
+
+
+def instrumentar_app(app):
+    """Instrumenta esta instancia concreta de Flask.
+
+    `FlaskInstrumentor().instrument()` sustituye `flask.Flask` por una
+    subclase instrumentada, pero `consultorio.web` capturó la clase original
+    al importarse, así que la app se crea sin span de servidor y Application
+    Insights no recibe la tabla `requests`. Instrumentar la instancia no
+    depende del orden de imports y es idempotente: el propio instrumentador
+    ignora una app ya instrumentada.
+    """
+    if not _ACTIVA:
+        return False
+
+    try:
+        from opentelemetry.instrumentation.flask import FlaskInstrumentor
+
+        FlaskInstrumentor().instrument_app(app)
+    except Exception:  # noqa: BLE001 - la telemetría nunca debe tumbar la app
+        logging.getLogger(NOMBRE_LOGGER).warning(
+            "No se pudo instrumentar la app de Flask; sigue funcionando.",
+            exc_info=True,
+        )
+        return False
+
+    return True
 
 
 def esta_activa():

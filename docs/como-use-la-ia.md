@@ -112,9 +112,11 @@ reconstruir cómo se llegó al resultado final.
 
 ## Límites encontrados
 
-- **Tabla `requests` vacía con gunicorn**: el auto-instrumentado de Flask no
-  detectó el WSGI del contenedor. Se resolvió forzando la instrumentación y
-  registrando cada petición en `after_request` como traza con latencia.
+- **Tabla `requests` vacía con gunicorn**: `FlaskInstrumentor().instrument()`
+  sustituye la clase `flask.Flask`, pero `consultorio.web` ya había capturado la
+  clase original al importarse, así que no se generaba el span de servidor. Se
+  corrigió instrumentando la instancia concreta al final de `crear_app()`; el
+  registro de `after_request` se mantiene como respaldo en `traces`.
 - **Despliegue manual**: el CI valida (lint, pruebas, cobertura) pero no
   despliega. La publicación en Azure se hace con `az acr build` y
   `az webapp config container set`, con etiquetas inmutables.
