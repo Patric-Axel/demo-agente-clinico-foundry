@@ -108,9 +108,9 @@ El CI **valida pero no despliega**. La publicación en Azure es manual, con
 etiquetas inmutables:
 
 ```bash
-az acr build -r <acr> -t consultorio:consultorio-v6 .
+az acr build -r <acr> -t consultorio:consultorio-v7 .
 az webapp config container set -g <rg> -n <app> \
-  --container-image-name <acr>.azurecr.io/consultorio:consultorio-v6
+  --container-image-name <acr>.azurecr.io/consultorio:consultorio-v7
 az webapp restart -g <rg> -n <app>
 ```
 

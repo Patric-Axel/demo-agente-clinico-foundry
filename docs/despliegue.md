@@ -121,10 +121,10 @@ python -m consultorio.herramientas.ver_registros # volcado local de datos
 ## Despliegue en Azure
 
 ```bash
-az acr build --registry <acr> --image consultorio:consultorio-v6 .
+az acr build --registry <acr> --image consultorio:consultorio-v7 .
 
 az webapp create -g <rg> -p <plan> -n <app> \
-  --container-image-name <acr>.azurecr.io/consultorio:consultorio-v6 \
+  --container-image-name <acr>.azurecr.io/consultorio:consultorio-v7 \
   --container-registry-url https://<acr>.azurecr.io \
   --container-registry-user <usuario> \
   --container-registry-password <clave>
@@ -169,7 +169,7 @@ panel.
 ### Etiquetas y digests en ACR
 
 Cada `az acr build` crea un manifiesto inmutable con su propio digest
-(`sha256:…`). La etiqueta (`consultorio-v6`) es solo un alias; por eso el
+(`sha256:…`). La etiqueta (`consultorio-v7`) es solo un alias; por eso el
 repositorio muestra una etiqueta y un digest por versión, y no es un error.
 
 ```bash
@@ -177,9 +177,15 @@ repositorio muestra una etiqueta y un digest por versión, y no es un error.
 az acr repository show-tags -n <acr> --repository consultorio -o table
 
 # digest de cada versión
-az acr repository show-manifests -n <acr> --repository consultorio --detail \
+az acr manifest list-metadata -r <acr> --name consultorio \
   --query "[].{tags:tags, digest:digest, creado:createdTime}" -o table
 ```
+
+> En Windows, `az acr build` puede abortar **en el cliente** con
+> `UnicodeEncodeError: 'charmap' codec can't encode…` al imprimir los logs con
+> acentos. El build en Azure sigue su curso; para evitarlo usa
+> `PYTHONIOENCODING=utf-8` y/o `--no-logs`, y comprueba el resultado con
+> `az acr task list-runs -r <acr> --top 3`.
 
 Para volver a una versión anterior basta con apuntar la Web App a su etiqueta
 (o a su digest) y reiniciar.
